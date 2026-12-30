@@ -59,7 +59,7 @@ function RoomsGrid({
         {[0, 1, 2].map((i) => (
           <div
             key={i}
-            className="h-52 rounded-2xl border border-border bg-[#111114] p-6 animate-pulse"
+            className="h-52 rounded-2xl border border-border bg-card p-6 animate-pulse"
           />
         ))}
       </div>
@@ -72,7 +72,7 @@ function RoomsGrid({
         initial={{ opacity: 0, y: 12 }}
         animate={{ opacity: 1, y: 0 }}
         transition={{ duration: 0.4, ease: [0.22, 1, 0.36, 1] }}
-        className="rounded-2xl border border-border bg-[#111114] p-10 sm:p-14 text-center"
+        className="rounded-2xl border border-border bg-card p-10 sm:p-14 text-center"
       >
         <div className="mx-auto mb-5 flex h-12 w-12 items-center justify-center rounded-2xl border border-border bg-[#09090B] text-[#6366F1]">
           <Trophy className="h-5 w-5" />
@@ -237,7 +237,7 @@ export function DashboardHub() {
             <button
               type="button"
               onClick={() => setJoinOpen(true)}
-              className="h-10 inline-flex items-center gap-2 rounded-xl border border-border bg-[#111114] hover:bg-[#18181C] px-4 text-xs font-medium text-foreground transition-colors"
+              className="h-10 inline-flex items-center gap-2 rounded-xl border border-border bg-card hover:bg-secondary px-4 text-xs font-medium text-foreground transition-colors"
             >
               <KeyRound className="h-3.5 w-3.5 text-muted-foreground" />
               <span>Join via Code</span>
@@ -272,7 +272,7 @@ export function DashboardHub() {
         </Authenticated>
 
         <Unauthenticated>
-          <div className="rounded-2xl border border-border bg-[#111114] p-10 text-center">
+          <div className="rounded-2xl border border-border bg-card p-10 text-center">
             <p className="text-sm text-muted-foreground">
               Sign in to view and manage your arenas.
             </p>

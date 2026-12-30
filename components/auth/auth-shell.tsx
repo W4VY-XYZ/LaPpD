@@ -5,6 +5,7 @@ import Link from "next/link";
 import { motion } from "motion/react";
 import { ArrowLeft } from "lucide-react";
 import { LappdLogo } from "@/components/brand/lappd-logo";
+import { ThemeToggle } from "@/components/theme/theme-toggle";
 
 interface AuthShellProps {
   title: string;
@@ -37,9 +38,12 @@ export function AuthShell({ title, subtitle, children, footer }: AuthShellProps)
             className="inline-flex items-center gap-2 text-xs text-muted-foreground hover:text-foreground transition-colors"
           >
             <ArrowLeft className="h-3.5 w-3.5" />
-            <span>Back to Lappd</span>
+            <span>Back to LaPpD</span>
           </Link>
-          <LappdLogo size={26} wordmarkClassName="text-xs tracking-[0.2em] text-muted-foreground" />
+          <div className="flex items-center gap-2.5">
+            <ThemeToggle />
+            <LappdLogo size={26} wordmarkClassName="text-xs tracking-[0.14em] text-muted-foreground" />
+          </div>
         </div>
 
         <div className="rounded-2xl border border-border bg-card/90 backdrop-blur-sm p-7 sm:p-8 shadow-[0_20px_60px_-25px_rgba(0,0,0,0.75)]">

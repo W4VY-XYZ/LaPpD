@@ -6,6 +6,7 @@ import { useClerk, useUser } from "@clerk/nextjs";
 import { AnimatePresence, motion } from "motion/react";
 import { ChevronDown, LayoutGrid, LogOut } from "lucide-react";
 import { LappdLogo } from "@/components/brand/lappd-logo";
+import { ThemeToggle } from "@/components/theme/theme-toggle";
 
 interface AppHeaderProps {
   rightSlot?: React.ReactNode;
@@ -41,7 +42,7 @@ export function AppHeader({ rightSlot }: AppHeaderProps) {
     .toUpperCase();
 
   return (
-    <header className="sticky top-0 z-30 border-b border-border/80 bg-[#09090B]/80 backdrop-blur-md">
+    <header className="sticky top-0 z-30 border-b border-border/80 bg-background/80 backdrop-blur-md">
       <div className="mx-auto flex h-16 max-w-6xl items-center justify-between px-4 sm:px-6">
         <div className="flex items-center gap-6">
           <Link
@@ -62,14 +63,15 @@ export function AppHeader({ rightSlot }: AppHeaderProps) {
           </nav>
         </div>
 
-        <div className="flex items-center gap-3">
+        <div className="flex items-center gap-2.5">
           {rightSlot}
+          <ThemeToggle />
 
           <div ref={menuRef} className="relative">
             <button
               type="button"
               onClick={() => setMenuOpen((prev) => !prev)}
-              className="inline-flex items-center gap-2 rounded-full border border-border bg-[#111114] pl-1.5 pr-2.5 py-1 text-xs text-foreground hover:border-zinc-700 transition-colors"
+              className="inline-flex items-center gap-2 rounded-full border border-border bg-card pl-1.5 pr-2.5 py-1 text-xs text-foreground hover:border-ring/50 transition-colors"
             >
               {user?.imageUrl ? (
                 <img
@@ -95,7 +97,7 @@ export function AppHeader({ rightSlot }: AppHeaderProps) {
                   animate={{ opacity: 1, y: 0, scale: 1 }}
                   exit={{ opacity: 0, y: 4, scale: 0.98 }}
                   transition={{ duration: 0.16 }}
-                  className="absolute right-0 mt-2 w-56 rounded-xl border border-border bg-[#111114] p-1.5 shadow-2xl"
+                  className="absolute right-0 mt-2 w-56 rounded-xl border border-border bg-card p-1.5 shadow-2xl"
                 >
                   <div className="px-2.5 py-2 border-b border-border/80 mb-1">
                     <p className="text-xs font-medium text-foreground truncate">

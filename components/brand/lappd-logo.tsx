@@ -125,9 +125,9 @@ export function LappdLogo({
       <LappdMark size={size} />
       {showWordmark && (
         <span
-          className={`text-sm font-medium tracking-[0.18em] uppercase text-foreground ${wordmarkClassName}`}
+          className={`text-sm font-medium tracking-[0.14em] text-foreground ${wordmarkClassName}`}
         >
-          Lappd
+          LaPpD
         </span>
       )}
     </span>

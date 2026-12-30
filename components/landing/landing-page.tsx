@@ -18,6 +18,7 @@ import {
   Users,
 } from "lucide-react";
 import { LappdLogo } from "@/components/brand/lappd-logo";
+import { ThemeToggle } from "@/components/theme/theme-toggle";
 
 function TelemetryPreviewCard() {
   const [verified, setVerified] = useState(false);
@@ -36,7 +37,7 @@ function TelemetryPreviewCard() {
       initial={{ opacity: 0, y: 18 }}
       animate={{ opacity: 1, y: 0 }}
       transition={{ duration: 0.65, delay: 0.15, ease: [0.22, 1, 0.36, 1] }}
-      className="relative rounded-3xl border border-border bg-[#111114]/95 p-6 sm:p-7 shadow-[0_30px_90px_-35px_rgba(0,0,0,0.9)]"
+      className="relative rounded-3xl border border-border bg-card/95 p-6 sm:p-7 shadow-[0_24px_70px_-30px_rgba(0,0,0,0.18)] dark:shadow-[0_30px_90px_-35px_rgba(0,0,0,0.9)]"
     >
       {/* Top Bar */}
       <div className="flex items-center justify-between gap-3 border-b border-border/80 pb-4">
@@ -48,7 +49,7 @@ function TelemetryPreviewCard() {
             Lagos Builders Arena
           </p>
         </div>
-        <span className="inline-flex items-center gap-1.5 rounded-full border border-border bg-[#09090B] px-2.5 py-1 font-mono tabular-nums text-[11px] text-muted-foreground">
+        <span className="inline-flex items-center gap-1.5 rounded-full border border-border bg-background px-2.5 py-1 font-mono tabular-nums text-[11px] text-muted-foreground">
           <span className="h-1.5 w-1.5 rounded-full bg-[#10B981]" />
           Live Telemetry
         </span>
@@ -57,7 +58,7 @@ function TelemetryPreviewCard() {
       {/* Head-to-Head Standings */}
       <div className="mt-5 space-y-4">
         {/* Player 1 */}
-        <div className="rounded-2xl border border-border bg-[#09090B] p-4">
+        <div className="rounded-2xl border border-border bg-background p-4">
           <div className="flex items-center justify-between gap-2">
             <div className="flex items-center gap-2.5">
               <span className="flex h-8 w-8 items-center justify-center rounded-full bg-[#6366F1]/15 font-mono text-xs font-medium text-[#818CF8]">
@@ -100,7 +101,7 @@ function TelemetryPreviewCard() {
         </div>
 
         {/* Player 2 */}
-        <div className="rounded-2xl border border-border bg-[#09090B] p-4">
+        <div className="rounded-2xl border border-border bg-background p-4">
           <div className="flex items-center justify-between gap-2">
             <div className="flex items-center gap-2.5">
               <span className="flex h-8 w-8 items-center justify-center rounded-full bg-[#10B981]/15 font-mono text-xs font-medium text-[#10B981]">
@@ -140,7 +141,7 @@ function TelemetryPreviewCard() {
       </div>
 
       {/* Subtle SVG Race Curve */}
-      <div className="mt-5 rounded-2xl border border-border bg-[#09090B] px-4 py-3.5">
+      <div className="mt-5 rounded-2xl border border-border bg-background px-4 py-3.5">
         <div className="mb-2 flex items-center justify-between text-[11px] text-muted-foreground">
           <span>Cumulative trajectory</span>
           <span className="font-mono tabular-nums">Jan - Sep</span>
@@ -174,7 +175,7 @@ function TelemetryPreviewCard() {
       </div>
 
       {/* Interactive Receipt Verification Strip */}
-      <div className="mt-5 rounded-2xl border border-border bg-[#141418] p-3.5">
+      <div className="mt-5 rounded-2xl border border-border bg-muted/70 p-3.5">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div className="min-w-0">
             <div className="flex items-center gap-2">
@@ -257,7 +258,7 @@ const STEPS = [
 
 export function LandingPage() {
   return (
-    <div className="relative min-h-screen flex flex-col overflow-hidden bg-[#09090B]">
+    <div className="relative min-h-screen flex flex-col overflow-hidden bg-background">
       {/* Calm organic ambient light */}
       <div
         aria-hidden="true"
@@ -274,6 +275,7 @@ export function LandingPage() {
         </Link>
 
         <div className="flex items-center gap-2.5">
+          <ThemeToggle />
           <AuthLoading>
             <div className="h-9 w-24 rounded-xl bg-[#111114] animate-pulse" />
           </AuthLoading>
@@ -357,7 +359,7 @@ export function LandingPage() {
                   </Link>
                   <Link
                     href="/sign-in"
-                    className="h-11 inline-flex items-center gap-2 rounded-xl border border-border bg-[#111114] hover:bg-[#18181C] px-5 text-sm font-medium text-foreground transition-colors"
+                    className="h-11 inline-flex items-center gap-2 rounded-xl border border-border bg-card hover:bg-secondary px-5 text-sm font-medium text-foreground transition-colors"
                   >
                     <span>Sign In</span>
                   </Link>
@@ -387,7 +389,7 @@ export function LandingPage() {
         </section>
 
         {/* How It Works */}
-        <section className="border-t border-border/80 bg-[#0B0B0E]/80">
+        <section className="border-t border-border/80 bg-muted/50">
           <div className="mx-auto max-w-6xl px-4 py-20 sm:px-6">
             <div className="mb-12 max-w-xl">
               <p className="font-mono text-xs uppercase tracking-[0.18em] text-[#6366F1]">
@@ -412,7 +414,7 @@ export function LandingPage() {
                       delay: index * 0.08,
                       ease: [0.22, 1, 0.36, 1],
                     }}
-                    className="rounded-2xl border border-border bg-[#111114] p-6"
+                    className="rounded-2xl border border-border bg-card p-6"
                   >
                     <div className="flex items-center justify-between mb-6">
                       <span className="flex h-10 w-10 items-center justify-center rounded-xl border border-border bg-[#09090B] text-foreground">
