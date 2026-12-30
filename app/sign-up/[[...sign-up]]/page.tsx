@@ -1,6 +1,6 @@
 "use client";
 
-import { Suspense, useEffect, useState, type FormEvent } from "react";
+import { Suspense, useEffect, useRef, useState, type FormEvent } from "react";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { useAuth, useSignUp } from "@clerk/nextjs";
@@ -29,7 +29,14 @@ function SignUpForm() {
   const [password, setPassword] = useState("");
   const [code, setCode] = useState("");
   const [acceptedTerms, setAcceptedTerms] = useState(false);
+  const [termsError, setTermsError] = useState(false);
   const [localError, setLocalError] = useState<string | null>(null);
+  const termsRef = useRef<HTMLLabelElement | null>(null);
+
+  const flagMissingTerms = () => {
+    setTermsError(true);
+    termsRef.current?.scrollIntoView({ behavior: "smooth", block: "center" });
+  };
 
   const isLoading = fetchStatus === "fetching";
 
@@ -117,9 +124,7 @@ function SignUpForm() {
     setLocalError(null);
 
     if (!acceptedTerms) {
-      setLocalError(
-        "Please accept the Privacy Policy and Terms of Service to continue."
-      );
+      flagMissingTerms();
       return;
     }
 
@@ -171,9 +176,7 @@ function SignUpForm() {
     setLocalError(null);
 
     if (!acceptedTerms) {
-      setLocalError(
-        "Please accept the Privacy Policy and Terms of Service before continuing with Google."
-      );
+      flagMissingTerms();
       return;
     }
 
@@ -387,14 +390,25 @@ function SignUpForm() {
             className="space-y-4"
           >
             {/* Required Terms & Privacy Acceptance */}
-            <label className="flex items-start gap-2.5 rounded-xl border border-border bg-card/60 px-3.5 py-2.5 cursor-pointer select-none">
+            <motion.label
+              ref={termsRef}
+              animate={
+                termsError ? { x: [0, -6, 6, -4, 4, 0] } : { x: 0 }
+              }
+              transition={{ duration: 0.32 }}
+              className={`flex items-start gap-2.5 rounded-xl border px-3.5 py-2.5 cursor-pointer select-none transition-colors ${
+                termsError
+                  ? "border-[#F43F5E] bg-[#F43F5E]/10 ring-2 ring-[#F43F5E]/25"
+                  : "border-border bg-card/60"
+              }`}
+            >
               <input
                 type="checkbox"
                 checked={acceptedTerms}
                 onChange={(e) => {
                   setAcceptedTerms(e.target.checked);
-                  if (e.target.checked && localError?.includes("Privacy Policy")) {
-                    setLocalError(null);
+                  if (e.target.checked) {
+                    setTermsError(false);
                   }
                 }}
                 className="mt-0.5 h-4 w-4 rounded border-border accent-[#6366F1] shrink-0"
@@ -417,8 +431,13 @@ function SignUpForm() {
                   Terms of Service
                 </Link>
                 .
+                {termsError && (
+                  <span className="mt-1 block text-[11px] font-medium text-[#F43F5E]">
+                    Please check this box to continue.
+                  </span>
+                )}
               </span>
-            </label>
+            </motion.label>
 
             <button
               type="button"
