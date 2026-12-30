@@ -36,23 +36,37 @@ export const sendOvertakeEmail = internalMutation({
     to: v.string(),
     recipientName: v.string(),
     newLeaderName: v.string(),
+    newLeaderHandle: v.optional(v.string()),
     entryAmountFormatted: v.string(),
     gapFormatted: v.string(),
     roomName: v.string(),
     roomId: v.id("rooms"),
+    headline: v.optional(v.string()),
+    banterLine: v.optional(v.string()),
+    tookFirstPlace: v.optional(v.boolean()),
   },
   returns: v.null(),
   handler: async (ctx, args) => {
     if (!args.to) return null;
 
     const roomUrl = `${getAppBaseUrl()}/room/${args.roomId}`;
-    const subject = `${args.newLeaderName} just took #1 in ${args.roomName}`;
+    const actor = args.newLeaderHandle || args.newLeaderName;
+    const subject =
+      args.headline || `${actor} just lapped you in ${args.roomName}`;
+    const bodyLine =
+      args.banterLine ||
+      `${actor} just logged ${args.entryAmountFormatted} and passed you in ${args.roomName}. You are now trailing by ${args.gapFormatted}.`;
+    const badgeLabel = args.tookFirstPlace
+      ? "DETHRONED FROM #1"
+      : "YOU JUST GOT LAPPED";
+
     const text = [
       `Hey ${args.recipientName},`,
       "",
-      `${args.newLeaderName} just logged ${args.entryAmountFormatted} and took #1 in ${args.roomName}. You are now trailing by ${args.gapFormatted}.`,
+      bodyLine,
       "",
-      `Open the arena to inspect the standings and log your next verified receipt: ${roomUrl}`,
+      `Logged: ${args.entryAmountFormatted} | Current gap: ${args.gapFormatted}`,
+      `Open ${args.roomName} to answer back: ${roomUrl}`,
     ].join("\n");
 
     const html = `
@@ -62,16 +76,20 @@ export const sendOvertakeEmail = internalMutation({
             <img src="${escapeHtml(getLogoUrl())}" width="28" height="28" alt="LaPpD" style="display:inline-block;border-radius:7px;vertical-align:middle;margin-right:10px;" />
             <span style="font-size:13px;font-weight:600;letter-spacing:0.12em;color:#F4F4F5;vertical-align:middle;">LaPpD</span>
           </div>
-          <p style="margin:0 0 12px;font-size:11px;letter-spacing:0.18em;text-transform:uppercase;color:#6366F1;font-family:monospace;">ARENA ALERT</p>
-          <h1 style="margin:0 0 14px;font-size:20px;font-weight:600;color:#F4F4F5;">You were just overtaken for #1</h1>
-          <p style="margin:0 0 20px;font-size:14px;line-height:1.6;color:#A1A1AA;">
-            <strong style="color:#F4F4F5;">${escapeHtml(args.newLeaderName)}</strong> just logged
-            <strong style="color:#10B981;font-family:monospace;">${escapeHtml(args.entryAmountFormatted)}</strong>
-            and took #1 in <strong style="color:#F4F4F5;">${escapeHtml(args.roomName)}</strong>.
-            You are now trailing by <strong style="color:#F43F5E;font-family:monospace;">${escapeHtml(args.gapFormatted)}</strong>.
+          <p style="margin:0 0 12px;font-size:11px;letter-spacing:0.18em;text-transform:uppercase;color:#F43F5E;font-family:monospace;">${escapeHtml(badgeLabel)}</p>
+          <h1 style="margin:0 0 14px;font-size:20px;font-weight:600;color:#F4F4F5;">${escapeHtml(subject)}</h1>
+          <p style="margin:0 0 18px;font-size:14px;line-height:1.6;color:#A1A1AA;">
+            ${escapeHtml(bodyLine)}
           </p>
+          <div style="background:#09090B;border:1px solid #27272A;border-radius:10px;padding:12px 14px;margin-bottom:20px;">
+            <p style="margin:0;font-size:12px;color:#A1A1AA;">
+              New entry: <strong style="color:#10B981;font-family:monospace;">${escapeHtml(args.entryAmountFormatted)}</strong>
+              &nbsp;&middot;&nbsp;
+              Gap to close: <strong style="color:#F43F5E;font-family:monospace;">${escapeHtml(args.gapFormatted)}</strong>
+            </p>
+          </div>
           <a href="${escapeHtml(roomUrl)}" style="display:inline-block;background:#6366F1;color:#FFFFFF;text-decoration:none;font-size:13px;font-weight:500;padding:11px 18px;border-radius:10px;">
-            View Live Standings
+            Open ${escapeHtml(args.roomName)}
           </a>
         </div>
       </div>

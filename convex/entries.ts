@@ -18,6 +18,106 @@ const ALLOWED_CATEGORIES = new Set([
 // 2 MB image cap + small AES-256-GCM encryption overhead
 const MAX_RECEIPT_BYTES = 2 * 1024 * 1024 + 4096;
 
+interface OvertakeCopy {
+  headline: string;
+  body: string;
+}
+
+const OVERTAKE_TEMPLATES: Array<
+  (p: { handle: string; amount: string; gap: string; room: string }) => OvertakeCopy
+> = [
+  ({ handle, amount, gap, room }) => ({
+    headline: `${handle} just lapped you, lock tf in!`,
+    body: `${handle} dropped ${amount} in ${room} and blew right past you by ${gap}. Time to wake up.`,
+  }),
+  ({ handle, amount, gap, room }) => ({
+    headline: `Wake up — ${handle} just flew past you`,
+    body: `While you were chilling, ${handle} verified ${amount} and cleared you by ${gap} in ${room}.`,
+  }),
+  ({ handle, amount, gap, room }) => ({
+    headline: `${handle} left you in the rearview`,
+    body: `${handle} just logged ${amount} in ${room}. You are now trailing by ${gap}. Answer back.`,
+  }),
+  ({ handle, amount, gap, room }) => ({
+    headline: `You just got lapped by ${handle}`,
+    body: `Not looking good. ${handle} put ${amount} on the board in ${room} and pulled ${gap} ahead of you.`,
+  }),
+  ({ handle, amount, gap, room }) => ({
+    headline: `Stop scrolling — ${handle} just passed you`,
+    body: `${handle} stacked ${amount} in ${room} and moved ${gap} ahead. Are you gonna let that slide?`,
+  }),
+  ({ handle, amount, gap, room }) => ({
+    headline: `${handle} just cooked you in ${room}`,
+    body: `A verified ${amount} receipt from ${handle} just knocked you down a spot by ${gap}. Lock in.`,
+  }),
+  ({ handle, amount, gap, room }) => ({
+    headline: `Mirror check: ${handle} is ahead of you now`,
+    body: `${handle} clocked ${amount} in ${room} and opened a ${gap} gap on you. Get back to work.`,
+  }),
+  ({ handle, amount, gap, room }) => ({
+    headline: `${handle} just ran your pocket on the scoreboard`,
+    body: `${amount} verified for ${handle} in ${room}. You are down ${gap} now — time to ship something.`,
+  }),
+  ({ handle, amount, gap, room }) => ({
+    headline: `Lapped in broad daylight by ${handle}`,
+    body: `${handle} just cleared ${amount} in ${room} and jumped ${gap} ahead of you. No excuses.`,
+  }),
+  ({ handle, amount, gap, room }) => ({
+    headline: `You are slipping — ${handle} just took your spot`,
+    body: `${handle} verified ${amount} in ${room} and now leads you by ${gap}. Respond with a receipt.`,
+  }),
+  ({ handle, amount, gap, room }) => ({
+    headline: `${handle} just put belt to scoreboard`,
+    body: `Verified ${amount} from ${handle} in ${room}. You are staring at a ${gap} deficit now.`,
+  }),
+  ({ handle, amount, gap, room }) => ({
+    headline: `Cold overtake from ${handle} in ${room}`,
+    body: `${handle} silently dropped ${amount} and passed you by ${gap}. Time to lock tf in.`,
+  }),
+  ({ handle, amount, gap, room }) => ({
+    headline: `${handle} is not playing with you`,
+    body: `${amount} just hit verified for ${handle} in ${room}, putting you ${gap} behind. Your turn.`,
+  }),
+  ({ handle, amount, gap, room }) => ({
+    headline: `You just lost your lane to ${handle}`,
+    body: `${handle} logged ${amount} in ${room} and sped ${gap} past you. Close the gap.`,
+  }),
+  ({ handle, amount, gap, room }) => ({
+    headline: `Receipt verified, ego bruised — ${handle} passed you`,
+    body: `${handle} added ${amount} in ${room} and now sits ${gap} above you on the board.`,
+  }),
+  ({ handle, amount, gap, room }) => ({
+    headline: `${handle} just hit the gas in ${room}`,
+    body: `With ${amount} verified, ${handle} just overtook you by ${gap}. Do not get lapped twice.`,
+  }),
+  ({ handle, amount, gap, room }) => ({
+    headline: `Tough scene: ${handle} just passed you`,
+    body: `${handle} verified ${amount} in ${room} and leads you by ${gap}. Send an invoice today.`,
+  }),
+  ({ handle, amount, gap, room }) => ({
+    headline: `${handle} just made you look stationary`,
+    body: `${amount} verified for ${handle} in ${room} — you are now trailing by ${gap}. Lock in.`,
+  }),
+  ({ handle, amount, gap, room }) => ({
+    headline: `Standings update: ${handle} just cleared you`,
+    body: `${handle} banked ${amount} in ${room} and moved ${gap} ahead of you. Answer with proof.`,
+  }),
+  ({ handle, amount, gap, room }) => ({
+    headline: `Clock is ticking — ${handle} just lapped you`,
+    body: `${handle} verified ${amount} in ${room} and put ${gap} between you two. Go get a bag.`,
+  }),
+];
+
+function pickOvertakeCopy(params: {
+  handle: string;
+  amount: string;
+  gap: string;
+  room: string;
+}): OvertakeCopy {
+  const index = Math.floor(Math.random() * OVERTAKE_TEMPLATES.length);
+  return OVERTAKE_TEMPLATES[index](params);
+}
+
 function computeNormalizedAmount(
   originalAmountMinor: number,
   entryCurrency: string,
@@ -82,10 +182,10 @@ function formatMinorForLog(amountMinor: number, currency: string): string {
   }
 }
 
-async function computeRoomLeader(
+async function computeVerifiedTotals(
   ctx: MutationCtx,
   roomId: Id<"rooms">
-): Promise<{ userId: Id<"users">; totalMinor: number } | null> {
+): Promise<Map<Id<"users">, number>> {
   const verifiedEntries = await ctx.db
     .query("entries")
     .withIndex("by_room_and_status", (q) =>
@@ -100,16 +200,7 @@ async function computeRoomLeader(
       (totals.get(entry.userId) ?? 0) + entry.normalizedAmountMinor
     );
   }
-
-  let leader: { userId: Id<"users">; totalMinor: number } | null = null;
-  for (const [userId, totalMinor] of totals.entries()) {
-    if (totalMinor <= 0) continue;
-    if (!leader || totalMinor > leader.totalMinor) {
-      leader = { userId, totalMinor };
-    }
-  }
-
-  return leader;
+  return totals;
 }
 
 export const generateReceiptUploadUrl = mutation({
@@ -315,7 +406,18 @@ export const reviewEntry = mutation({
 
     // Majority wins; 50/50 ties default to disputed to protect scoreboard integrity
     if (approvals.length > disputes.length) {
-      const previousLeader = await computeRoomLeader(ctx, entry.roomId);
+      const totalsBefore = await computeVerifiedTotals(ctx, entry.roomId);
+      const authorTotalBefore = totalsBefore.get(entry.userId) ?? 0;
+
+      // Determine previous #1 leader before updating
+      let prevLeaderId: Id<"users"> | null = null;
+      let prevLeaderTotal = 0;
+      for (const [uid, tot] of totalsBefore.entries()) {
+        if (tot > prevLeaderTotal) {
+          prevLeaderTotal = tot;
+          prevLeaderId = uid;
+        }
+      }
 
       await ctx.db.patch(entry._id, {
         status: "verified",
@@ -325,6 +427,11 @@ export const reviewEntry = mutation({
         receiptStorageId: undefined,
         receiptPurgedAt: Date.now(),
       });
+
+      const entryAmountFormatted = formatMinorForLog(
+        entry.normalizedAmountMinor,
+        room.baseCurrency
+      );
 
       const voteSummary =
         peersRequired > 1
@@ -336,48 +443,62 @@ export const reviewEntry = mutation({
         actorId: reviewer._id,
         entryId: entry._id,
         type: "verified",
-        message: `${authorName}'s ${formatMinorForLog(
-          entry.normalizedAmountMinor,
-          room.baseCurrency
-        )} entry "${entry.title}" was verified${voteSummary}`,
+        message: `${authorName}'s ${entryAmountFormatted} entry "${entry.title}" was verified${voteSummary}`,
       });
 
-      const newLeader = await computeRoomLeader(ctx, entry.roomId);
-      if (
-        previousLeader &&
-        newLeader &&
-        newLeader.userId !== previousLeader.userId &&
-        newLeader.totalMinor > previousLeader.totalMinor
-      ) {
-        const [newLeaderDoc, previousLeaderDoc] = await Promise.all([
-          ctx.db.get(newLeader.userId),
-          ctx.db.get(previousLeader.userId),
-        ]);
-        const gapMinor = newLeader.totalMinor - previousLeader.totalMinor;
+      const authorTotalAfter = authorTotalBefore + entry.normalizedAmountMinor;
+      const authorHandle = author?.username
+        ? `@${author.username}`
+        : authorName;
 
-        await ctx.db.insert("activityLog", {
-          roomId: entry.roomId,
-          actorId: newLeader.userId,
-          entryId: entry._id,
-          type: "overtake",
-          message: `${newLeaderDoc?.name ?? "A player"} overtook ${
-            previousLeaderDoc?.name ?? "the leader"
-          } for #1 by ${formatMinorForLog(gapMinor, room.baseCurrency)}`,
-        });
+      // Notify EVERY room member whom the author just passed (lapped)
+      for (const member of roomMembers) {
+        if (member.userId === entry.userId) continue;
+        const victimTotal = totalsBefore.get(member.userId) ?? 0;
+        // Author was behind or tied with this member (who had > 0), and is now strictly ahead
+        if (
+          victimTotal > 0 &&
+          authorTotalBefore <= victimTotal &&
+          authorTotalAfter > victimTotal
+        ) {
+          const victimDoc = await ctx.db.get(member.userId);
+          const gapMinor = authorTotalAfter - victimTotal;
+          const gapFormatted = formatMinorForLog(gapMinor, room.baseCurrency);
+          const tookFirstPlace =
+            member.userId === prevLeaderId && authorTotalAfter > prevLeaderTotal;
 
-        if (previousLeaderDoc?.email) {
-          await ctx.scheduler.runAfter(0, internal.emails.sendOvertakeEmail, {
-            to: previousLeaderDoc.email,
-            recipientName: previousLeaderDoc.name,
-            newLeaderName: newLeaderDoc?.name ?? "A rival",
-            entryAmountFormatted: formatMinorForLog(
-              entry.normalizedAmountMinor,
-              room.baseCurrency
-            ),
-            gapFormatted: formatMinorForLog(gapMinor, room.baseCurrency),
-            roomName: room.name,
-            roomId: room._id,
+          const copy = pickOvertakeCopy({
+            handle: authorHandle,
+            amount: entryAmountFormatted,
+            gap: gapFormatted,
+            room: room.name,
           });
+
+          await ctx.db.insert("activityLog", {
+            roomId: entry.roomId,
+            actorId: entry.userId,
+            entryId: entry._id,
+            type: "overtake",
+            message: `${authorHandle} just lapped ${
+              victimDoc?.name ?? "a rival"
+            } by ${gapFormatted}`,
+          });
+
+          if (victimDoc?.email) {
+            await ctx.scheduler.runAfter(0, internal.emails.sendOvertakeEmail, {
+              to: victimDoc.email,
+              recipientName: victimDoc.name,
+              newLeaderName: authorName,
+              newLeaderHandle: authorHandle,
+              entryAmountFormatted,
+              gapFormatted,
+              roomName: room.name,
+              roomId: room._id,
+              headline: copy.headline,
+              banterLine: copy.body,
+              tookFirstPlace,
+            });
+          }
         }
       }
 

@@ -184,10 +184,27 @@ export default function TermsOfServicePage() {
 
       <section id="acceptable-use" className="scroll-mt-24 space-y-3">
         <h2 className="text-lg font-medium tracking-tight text-foreground">
-          6. Acceptable Use &amp; Prohibited Conduct
+          6. Acceptable Use, Competitive Banter &amp; Prohibited Conduct
         </h2>
-        <p>You agree not to:</p>
+        <p>
+          <strong className="text-foreground">
+            Competitive Trash Talk Is Part of LaPpD:
+          </strong>{" "}
+          LaPpD is designed as a fun, high-energy competition among friends and
+          peers—not a corporate accounting tool. By using LaPpD, you understand
+          and consent that playful trash talk, competitive banter, informal
+          language, and provocative overtake alerts (such as notifications when
+          another player laps you on the leaderboard) are a default part of the
+          platform experience.
+        </p>
+        <p>
+          Friendly rivalry is welcome; genuine abuse is not. You agree not to:
+        </p>
         <ul className="list-disc pl-5 space-y-1.5">
+          <li>
+            Engage in severe harassment, hate speech, slurs, doxxing, threats of
+            violence, or targeted abuse that goes beyond playful competition.
+          </li>
           <li>
             Upload forged, doctored, duplicate, or fraudulent payment receipts
             or credit alerts.
