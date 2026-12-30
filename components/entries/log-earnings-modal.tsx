@@ -198,7 +198,7 @@ export function LogEarningsModal({
             animate={{ opacity: 1, y: 0, scale: 1 }}
             exit={{ opacity: 0, y: 12, scale: 0.98 }}
             transition={{ duration: 0.22, ease: [0.22, 1, 0.36, 1] }}
-            className="relative z-10 w-full max-w-lg max-h-[92vh] overflow-y-auto rounded-t-2xl sm:rounded-2xl border border-border bg-[#111114] p-6 shadow-2xl"
+            className="relative z-10 w-full max-w-lg max-h-[92vh] overflow-y-auto rounded-t-2xl sm:rounded-2xl border border-border bg-card p-6 shadow-2xl"
           >
             <div className="flex items-start justify-between mb-5">
               <div>
@@ -213,7 +213,7 @@ export function LogEarningsModal({
               <button
                 type="button"
                 onClick={onClose}
-                className="rounded-lg p-1.5 text-muted-foreground hover:bg-[#18181C] hover:text-foreground transition-colors"
+                className="rounded-lg p-1.5 text-muted-foreground hover:bg-secondary hover:text-foreground transition-colors"
                 aria-label="Close dialog"
               >
                 <X className="h-4 w-4" />
@@ -237,7 +237,7 @@ export function LogEarningsModal({
                   value={title}
                   onChange={(e) => setTitle(e.target.value)}
                   placeholder="Client landing page redesign"
-                  className="w-full h-10 rounded-xl border border-border bg-[#09090B] px-3.5 text-sm text-foreground placeholder:text-muted-foreground/50 focus:outline-none focus:ring-2 focus:ring-primary/50 focus:border-primary transition-all"
+                  className="w-full h-10 rounded-xl border border-border bg-background px-3.5 text-sm text-foreground placeholder:text-muted-foreground/50 focus:outline-none focus:ring-2 focus:ring-primary/50 focus:border-primary transition-all"
                 />
               </div>
 
@@ -255,7 +255,7 @@ export function LogEarningsModal({
                     onChange={(e) =>
                       setCategory(e.target.value as EntryCategory)
                     }
-                    className="w-full h-10 rounded-xl border border-border bg-[#09090B] px-3 text-sm text-foreground focus:outline-none focus:ring-2 focus:ring-primary/50 focus:border-primary transition-all"
+                    className="w-full h-10 rounded-xl border border-border bg-background px-3 text-sm text-foreground focus:outline-none focus:ring-2 focus:ring-primary/50 focus:border-primary transition-all"
                   >
                     {ENTRY_CATEGORIES.map((cat) => (
                       <option key={cat.value} value={cat.value}>
@@ -278,7 +278,7 @@ export function LogEarningsModal({
                     required
                     value={earnedDate}
                     onChange={(e) => setEarnedDate(e.target.value)}
-                    className="w-full h-10 rounded-xl border border-border bg-[#09090B] px-3 text-xs font-mono tabular-nums text-foreground focus:outline-none focus:ring-2 focus:ring-primary/50 focus:border-primary transition-all"
+                    className="w-full h-10 rounded-xl border border-border bg-background px-3 text-xs font-mono tabular-nums text-foreground focus:outline-none focus:ring-2 focus:ring-primary/50 focus:border-primary transition-all"
                   />
                 </div>
               </div>
@@ -299,7 +299,7 @@ export function LogEarningsModal({
                     value={amountInput}
                     onChange={(e) => setAmountInput(e.target.value)}
                     placeholder={currency === "NGN" ? "150000" : "250.00"}
-                    className="w-full h-11 rounded-xl border border-border bg-[#09090B] px-3.5 text-sm font-mono tabular-nums text-foreground placeholder:text-muted-foreground/50 focus:outline-none focus:ring-2 focus:ring-primary/50 focus:border-primary transition-all"
+                    className="w-full h-11 rounded-xl border border-border bg-background px-3.5 text-sm font-mono tabular-nums text-foreground placeholder:text-muted-foreground/50 focus:outline-none focus:ring-2 focus:ring-primary/50 focus:border-primary transition-all"
                   />
                 </div>
 
@@ -307,7 +307,7 @@ export function LogEarningsModal({
                   <span className="block text-xs font-medium text-muted-foreground">
                     Currency
                   </span>
-                  <div className="grid grid-cols-2 rounded-xl border border-border bg-[#09090B] p-1 h-11">
+                  <div className="grid grid-cols-2 rounded-xl border border-border bg-background p-1 h-11">
                     {(["NGN", "USD"] as const).map((curr) => (
                       <button
                         key={curr}
@@ -327,7 +327,7 @@ export function LogEarningsModal({
               </div>
 
               {normalizedPreviewMinor !== null && currency !== baseCurrency && (
-                <div className="flex items-center justify-between rounded-xl border border-border bg-[#09090B] px-3.5 py-2.5 text-xs">
+                <div className="flex items-center justify-between rounded-xl border border-border bg-background px-3.5 py-2.5 text-xs">
                   <span className="text-muted-foreground">
                     Normalized at 1 USD ={" "}
                     <span className="font-mono tabular-nums text-foreground">
@@ -354,7 +354,7 @@ export function LogEarningsModal({
                 />
 
                 {file && previewUrl ? (
-                  <div className="flex items-center gap-3 rounded-xl border border-border bg-[#09090B] p-3">
+                  <div className="flex items-center gap-3 rounded-xl border border-border bg-background p-3">
                     <img
                       src={previewUrl}
                       alt="Receipt preview"
@@ -376,7 +376,7 @@ export function LogEarningsModal({
                           fileInputRef.current.value = "";
                         }
                       }}
-                      className="rounded-lg p-2 text-muted-foreground hover:bg-[#18181C] hover:text-[#F43F5E] transition-colors"
+                      className="rounded-lg p-2 text-muted-foreground hover:bg-secondary hover:text-[#F43F5E] transition-colors"
                       aria-label="Remove receipt"
                     >
                       <Trash2 className="h-4 w-4" />
@@ -394,10 +394,10 @@ export function LogEarningsModal({
                     className={`cursor-pointer rounded-xl border border-dashed p-6 text-center transition-colors ${
                       isDragging
                         ? "border-[#6366F1] bg-[#6366F1]/10"
-                        : "border-border bg-[#09090B] hover:border-zinc-600"
+                        : "border-border bg-background hover:border-ring/50"
                     }`}
                   >
-                    <div className="mx-auto mb-2 flex h-9 w-9 items-center justify-center rounded-lg border border-border bg-[#111114] text-muted-foreground">
+                    <div className="mx-auto mb-2 flex h-9 w-9 items-center justify-center rounded-lg border border-border bg-card text-muted-foreground">
                       {isDragging ? (
                         <FileImage className="h-4 w-4 text-[#6366F1]" />
                       ) : (
@@ -424,7 +424,7 @@ export function LogEarningsModal({
                 <button
                   type="button"
                   onClick={onClose}
-                  className="h-10 rounded-xl border border-border px-4 text-xs font-medium text-muted-foreground hover:bg-[#18181C] hover:text-foreground transition-colors"
+                  className="h-10 rounded-xl border border-border px-4 text-xs font-medium text-muted-foreground hover:bg-secondary hover:text-foreground transition-colors"
                 >
                   Cancel
                 </button>

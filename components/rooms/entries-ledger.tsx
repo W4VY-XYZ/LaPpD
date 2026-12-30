@@ -40,7 +40,7 @@ export function EntriesLedger({
   }, [entries, statusFilter, playerFilter]);
 
   return (
-    <section className="rounded-2xl border border-border bg-[#111114] overflow-hidden flex flex-col">
+    <section className="rounded-2xl border border-border bg-card overflow-hidden flex flex-col">
       <div className="border-b border-border p-4 sm:px-5 space-y-3">
         <div className="flex items-center justify-between gap-3">
           <div className="flex items-center gap-2">
@@ -54,7 +54,7 @@ export function EntriesLedger({
             value={playerFilter}
             onChange={(e) => setPlayerFilter(e.target.value)}
             aria-label="Filter by player"
-            className="h-8 rounded-lg border border-border bg-[#09090B] px-2.5 text-xs text-foreground focus:outline-none focus:ring-2 focus:ring-primary/50"
+            className="h-8 rounded-lg border border-border bg-background px-2.5 text-xs text-foreground focus:outline-none focus:ring-2 focus:ring-primary/50"
           >
             <option value="all">All players</option>
             {members.map((m) => (
@@ -74,7 +74,7 @@ export function EntriesLedger({
               className={`h-7 rounded-lg px-2.5 text-xs font-medium transition-colors ${
                 statusFilter === tab.value
                   ? "bg-[#6366F1] text-white"
-                  : "bg-[#18181C] text-muted-foreground hover:text-foreground"
+                  : "bg-secondary text-muted-foreground hover:text-foreground"
               }`}
             >
               {tab.label}
@@ -101,7 +101,7 @@ export function EntriesLedger({
               key={entry._id}
               type="button"
               onClick={() => onSelectEntry(entry)}
-              className="w-full flex items-center justify-between gap-4 px-5 py-3.5 text-left hover:bg-[#18181C]/70 transition-colors"
+              className="w-full flex items-center justify-between gap-4 px-5 py-3.5 text-left hover:bg-secondary/70 transition-colors"
             >
               <div className="min-w-0">
                 <div className="flex items-center gap-2">

@@ -154,7 +154,7 @@ function SignInForm() {
                 value={code}
                 onChange={(e) => setCode(e.target.value)}
                 placeholder="123456"
-                className="w-full h-11 rounded-xl border border-border bg-[#09090B] px-3.5 text-sm font-mono tabular-nums tracking-[0.2em] text-foreground placeholder:text-muted-foreground/50 focus:outline-none focus:ring-2 focus:ring-primary/50 focus:border-primary transition-all"
+                className="w-full h-11 rounded-xl border border-border bg-background px-3.5 text-sm font-mono tabular-nums tracking-[0.2em] text-foreground placeholder:text-muted-foreground/50 focus:outline-none focus:ring-2 focus:ring-primary/50 focus:border-primary transition-all"
               />
               {errors.fields.code && (
                 <p className="text-xs text-[#F43F5E]">
@@ -203,7 +203,7 @@ function SignInForm() {
               type="button"
               onClick={handleGoogleSignIn}
               disabled={isLoading}
-              className="w-full h-11 inline-flex items-center justify-center gap-2.5 rounded-xl border border-border bg-[#18181C] hover:bg-[#1F1F25] text-sm font-medium text-foreground transition-colors disabled:opacity-50"
+              className="w-full h-11 inline-flex items-center justify-center gap-2.5 rounded-xl border border-border bg-secondary hover:bg-accent text-sm font-medium text-foreground transition-colors disabled:opacity-50"
             >
               <span>Continue with Google</span>
             </button>
@@ -232,7 +232,7 @@ function SignInForm() {
                   value={identifier}
                   onChange={(e) => setIdentifier(e.target.value)}
                   placeholder="you@domain.com"
-                  className="w-full h-11 rounded-xl border border-border bg-[#09090B] px-3.5 text-sm text-foreground placeholder:text-muted-foreground/50 focus:outline-none focus:ring-2 focus:ring-primary/50 focus:border-primary transition-all"
+                  className="w-full h-11 rounded-xl border border-border bg-background px-3.5 text-sm text-foreground placeholder:text-muted-foreground/50 focus:outline-none focus:ring-2 focus:ring-primary/50 focus:border-primary transition-all"
                 />
                 {errors.fields.identifier && (
                   <p className="text-xs text-[#F43F5E]">
@@ -256,7 +256,7 @@ function SignInForm() {
                   value={password}
                   onChange={(e) => setPassword(e.target.value)}
                   placeholder="Enter your password"
-                  className="w-full h-11 rounded-xl border border-border bg-[#09090B] px-3.5 text-sm text-foreground placeholder:text-muted-foreground/50 focus:outline-none focus:ring-2 focus:ring-primary/50 focus:border-primary transition-all"
+                  className="w-full h-11 rounded-xl border border-border bg-background px-3.5 text-sm text-foreground placeholder:text-muted-foreground/50 focus:outline-none focus:ring-2 focus:ring-primary/50 focus:border-primary transition-all"
                 />
                 {errors.fields.password && (
                   <p className="text-xs text-[#F43F5E]">
@@ -297,7 +297,7 @@ export default function SignInPage() {
   return (
     <Suspense
       fallback={
-        <div className="min-h-screen flex items-center justify-center bg-[#09090B]">
+        <div className="min-h-screen flex items-center justify-center bg-background">
           <Loader2 className="h-5 w-5 animate-spin text-muted-foreground" />
         </div>
       }

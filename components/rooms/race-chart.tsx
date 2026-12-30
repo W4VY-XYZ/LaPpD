@@ -65,7 +65,7 @@ export function RaceChart({
   });
 
   return (
-    <section className="rounded-2xl border border-border bg-[#111114] p-5 sm:p-6">
+    <section className="rounded-2xl border border-border bg-card p-5 sm:p-6">
       <div className="mb-5 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
         <div>
           <h2 className="text-sm font-medium text-foreground">
@@ -95,8 +95,8 @@ export function RaceChart({
       </div>
 
       {chartData.length === 0 ? (
-        <div className="flex flex-col items-center justify-center rounded-xl border border-dashed border-border bg-[#09090B] py-16 text-center px-4">
-          <div className="mb-3 flex h-10 w-10 items-center justify-center rounded-xl border border-border bg-[#111114] text-muted-foreground">
+        <div className="flex flex-col items-center justify-center rounded-xl border border-dashed border-border bg-background py-16 text-center px-4">
+          <div className="mb-3 flex h-10 w-10 items-center justify-center rounded-xl border border-border bg-card text-muted-foreground">
             <TrendingUp className="h-4 w-4" />
           </div>
           <p className="text-sm font-medium text-foreground">
@@ -115,19 +115,19 @@ export function RaceChart({
               margin={{ top: 8, right: 12, left: 4, bottom: 0 }}
             >
               <CartesianGrid
-                stroke="#27272A"
+                stroke="var(--border)"
                 strokeDasharray="3 3"
                 vertical={false}
               />
               <XAxis
                 dataKey="date"
-                stroke="#71717A"
+                stroke="var(--muted-foreground)"
                 fontSize={11}
                 tickLine={false}
                 axisLine={false}
               />
               <YAxis
-                stroke="#71717A"
+                stroke="var(--muted-foreground)"
                 fontSize={11}
                 tickLine={false}
                 axisLine={false}
@@ -137,11 +137,11 @@ export function RaceChart({
                 }
               />
               <Tooltip
-                cursor={{ stroke: "#3F3F46", strokeDasharray: "4 4" }}
+                cursor={{ stroke: "var(--border)", strokeDasharray: "4 4" }}
                 content={({ active, payload, label }) => {
                   if (!active || !payload || payload.length === 0) return null;
                   return (
-                    <div className="rounded-xl border border-border bg-[#09090B]/95 px-3.5 py-2.5 shadow-2xl backdrop-blur-sm">
+                    <div className="rounded-xl border border-border bg-background/95 px-3.5 py-2.5 shadow-2xl backdrop-blur-sm">
                       <p className="mb-2 font-mono text-[11px] text-muted-foreground">
                         {label}
                       </p>
@@ -185,7 +185,7 @@ export function RaceChart({
                   stroke={PLAYER_COLORS[index % PLAYER_COLORS.length]}
                   strokeWidth={2.25}
                   dot={{ r: 3, strokeWidth: 0 }}
-                  activeDot={{ r: 5, strokeWidth: 2, stroke: "#09090B" }}
+                  activeDot={{ r: 5, strokeWidth: 2, stroke: "var(--background)" }}
                 />
               ))}
             </LineChart>

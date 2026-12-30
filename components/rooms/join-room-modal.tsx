@@ -71,7 +71,7 @@ export function JoinRoomModal({ open, onClose }: JoinRoomModalProps) {
             animate={{ opacity: 1, y: 0, scale: 1 }}
             exit={{ opacity: 0, y: 8, scale: 0.98 }}
             transition={{ duration: 0.22, ease: [0.22, 1, 0.36, 1] }}
-            className="relative z-10 w-full max-w-md rounded-2xl border border-border bg-[#111114] p-6 shadow-2xl"
+            className="relative z-10 w-full max-w-md rounded-2xl border border-border bg-card p-6 shadow-2xl"
           >
             <div className="flex items-start justify-between mb-5">
               <div>
@@ -85,7 +85,7 @@ export function JoinRoomModal({ open, onClose }: JoinRoomModalProps) {
               <button
                 type="button"
                 onClick={onClose}
-                className="rounded-lg p-1.5 text-muted-foreground hover:bg-[#18181C] hover:text-foreground transition-colors"
+                className="rounded-lg p-1.5 text-muted-foreground hover:bg-secondary hover:text-foreground transition-colors"
                 aria-label="Close dialog"
               >
                 <X className="h-4 w-4" />
@@ -107,7 +107,7 @@ export function JoinRoomModal({ open, onClose }: JoinRoomModalProps) {
                   value={input}
                   onChange={(e) => setInput(e.target.value)}
                   placeholder="K7M2P9XQ"
-                  className="w-full h-11 rounded-xl border border-border bg-[#09090B] px-3.5 text-sm font-mono uppercase tracking-[0.14em] text-foreground placeholder:text-muted-foreground/50 placeholder:normal-case placeholder:tracking-normal focus:outline-none focus:ring-2 focus:ring-primary/50 focus:border-primary transition-all"
+                  className="w-full h-11 rounded-xl border border-border bg-background px-3.5 text-sm font-mono uppercase tracking-[0.14em] text-foreground placeholder:text-muted-foreground/50 placeholder:normal-case placeholder:tracking-normal focus:outline-none focus:ring-2 focus:ring-primary/50 focus:border-primary transition-all"
                 />
               </div>
 
@@ -121,7 +121,7 @@ export function JoinRoomModal({ open, onClose }: JoinRoomModalProps) {
                 <button
                   type="button"
                   onClick={onClose}
-                  className="h-10 rounded-xl border border-border px-4 text-xs font-medium text-muted-foreground hover:bg-[#18181C] hover:text-foreground transition-colors"
+                  className="h-10 rounded-xl border border-border px-4 text-xs font-medium text-muted-foreground hover:bg-secondary hover:text-foreground transition-colors"
                 >
                   Cancel
                 </button>

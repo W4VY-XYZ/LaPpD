@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import Link from "next/link";
-import { Authenticated, AuthLoading, Unauthenticated } from "convex/react";
+import { useAuth } from "@clerk/nextjs";
 import { AnimatePresence, motion } from "motion/react";
 import {
   ArrowRight,
@@ -91,7 +91,7 @@ function TelemetryPreviewCard() {
             </div>
           </div>
 
-          <div className="mt-3 h-1.5 w-full overflow-hidden rounded-full bg-[#18181C]">
+          <div className="mt-3 h-1.5 w-full overflow-hidden rounded-full bg-secondary">
             <motion.div
               animate={{ width: `${tundePct}%` }}
               transition={{ duration: 0.65, ease: [0.22, 1, 0.36, 1] }}
@@ -130,7 +130,7 @@ function TelemetryPreviewCard() {
             </div>
           </div>
 
-          <div className="mt-3 h-1.5 w-full overflow-hidden rounded-full bg-[#18181C]">
+          <div className="mt-3 h-1.5 w-full overflow-hidden rounded-full bg-secondary">
             <motion.div
               animate={{ width: `${chidiPct}%` }}
               transition={{ duration: 0.65, ease: [0.22, 1, 0.36, 1] }}
@@ -207,7 +207,7 @@ function TelemetryPreviewCard() {
             onClick={() => setVerified((v) => !v)}
             className={`h-8 shrink-0 rounded-lg px-3 text-xs font-medium transition-colors ${
               verified
-                ? "border border-border bg-[#09090B] text-muted-foreground hover:text-foreground"
+                ? "border border-border bg-background text-muted-foreground hover:text-foreground"
                 : "bg-[#10B981] hover:bg-[#34D399] text-[#09090B]"
             }`}
           >
@@ -257,6 +257,8 @@ const STEPS = [
 ] as const;
 
 export function LandingPage() {
+  const { isLoaded, isSignedIn } = useAuth();
+
   return (
     <div className="relative min-h-screen flex flex-col overflow-hidden bg-background">
       {/* Calm organic ambient light */}
@@ -276,11 +278,9 @@ export function LandingPage() {
 
         <div className="flex items-center gap-2.5">
           <ThemeToggle />
-          <AuthLoading>
-            <div className="h-9 w-24 rounded-xl bg-[#111114] animate-pulse" />
-          </AuthLoading>
-
-          <Authenticated>
+          {!isLoaded ? (
+            <div className="h-9 w-24 rounded-xl bg-card animate-pulse" />
+          ) : isSignedIn ? (
             <Link
               href="/dashboard"
               className="h-9 inline-flex items-center gap-1.5 rounded-xl bg-[#6366F1] hover:bg-[#818CF8] px-4 text-xs font-medium text-white transition-colors"
@@ -288,23 +288,23 @@ export function LandingPage() {
               <span>Open Dashboard</span>
               <ArrowRight className="h-3.5 w-3.5" />
             </Link>
-          </Authenticated>
-
-          <Unauthenticated>
-            <Link
-              href="/sign-in"
-              className="h-9 inline-flex items-center rounded-xl px-3.5 text-xs font-medium text-muted-foreground hover:text-foreground transition-colors"
-            >
-              Sign in
-            </Link>
-            <Link
-              href="/sign-up"
-              className="h-9 inline-flex items-center gap-1.5 rounded-xl bg-[#6366F1] hover:bg-[#818CF8] px-4 text-xs font-medium text-white transition-colors"
-            >
-              <span>Start a Room</span>
-              <ArrowRight className="h-3.5 w-3.5" />
-            </Link>
-          </Unauthenticated>
+          ) : (
+            <>
+              <Link
+                href="/sign-in"
+                className="h-9 inline-flex items-center rounded-xl px-3.5 text-xs font-medium text-muted-foreground hover:text-foreground transition-colors"
+              >
+                Sign in
+              </Link>
+              <Link
+                href="/sign-up"
+                className="h-9 inline-flex items-center gap-1.5 rounded-xl bg-[#6366F1] hover:bg-[#818CF8] px-4 text-xs font-medium text-white transition-colors"
+              >
+                <span>Start a Room</span>
+                <ArrowRight className="h-3.5 w-3.5" />
+              </Link>
+            </>
+          )}
         </div>
       </header>
 
@@ -318,7 +318,7 @@ export function LandingPage() {
               transition={{ duration: 0.55, ease: [0.22, 1, 0.36, 1] }}
               className="lg:col-span-6 space-y-6"
             >
-              <div className="inline-flex items-center gap-2 rounded-full border border-border bg-[#111114] px-3 py-1 text-xs text-muted-foreground">
+              <div className="inline-flex items-center gap-2 rounded-full border border-border bg-card px-3 py-1 text-xs text-muted-foreground">
                 <Sparkles className="h-3.5 w-3.5 text-[#6366F1]" />
                 <span>Private side-hustle accountability for squads of 2-5</span>
               </div>
@@ -339,7 +339,7 @@ export function LandingPage() {
               </p>
 
               <div className="flex flex-wrap items-center gap-3 pt-2">
-                <Authenticated>
+                {isSignedIn ? (
                   <Link
                     href="/dashboard"
                     className="h-11 inline-flex items-center gap-2 rounded-xl bg-[#6366F1] hover:bg-[#818CF8] px-5 text-sm font-medium text-white transition-colors"
@@ -347,23 +347,23 @@ export function LandingPage() {
                     <span>Go to Your Arenas</span>
                     <ArrowRight className="h-4 w-4" />
                   </Link>
-                </Authenticated>
-
-                <Unauthenticated>
-                  <Link
-                    href="/sign-up"
-                    className="h-11 inline-flex items-center gap-2 rounded-xl bg-[#6366F1] hover:bg-[#818CF8] px-5 text-sm font-medium text-white transition-colors"
-                  >
-                    <span>Start a Room</span>
-                    <ArrowRight className="h-4 w-4" />
-                  </Link>
-                  <Link
-                    href="/sign-in"
-                    className="h-11 inline-flex items-center gap-2 rounded-xl border border-border bg-card hover:bg-secondary px-5 text-sm font-medium text-foreground transition-colors"
-                  >
-                    <span>Sign In</span>
-                  </Link>
-                </Unauthenticated>
+                ) : (
+                  <>
+                    <Link
+                      href="/sign-up"
+                      className="h-11 inline-flex items-center gap-2 rounded-xl bg-[#6366F1] hover:bg-[#818CF8] px-5 text-sm font-medium text-white transition-colors"
+                    >
+                      <span>Start a Room</span>
+                      <ArrowRight className="h-4 w-4" />
+                    </Link>
+                    <Link
+                      href="/sign-in"
+                      className="h-11 inline-flex items-center gap-2 rounded-xl border border-border bg-card hover:bg-secondary px-5 text-sm font-medium text-foreground transition-colors"
+                    >
+                      <span>Sign In</span>
+                    </Link>
+                  </>
+                )}
               </div>
 
               <div className="flex flex-wrap items-center gap-x-6 gap-y-2 pt-3 text-xs text-muted-foreground">
@@ -417,7 +417,7 @@ export function LandingPage() {
                     className="rounded-2xl border border-border bg-card p-6"
                   >
                     <div className="flex items-center justify-between mb-6">
-                      <span className="flex h-10 w-10 items-center justify-center rounded-xl border border-border bg-[#09090B] text-foreground">
+                      <span className="flex h-10 w-10 items-center justify-center rounded-xl border border-border bg-background text-foreground">
                         <Icon className="h-4 w-4 text-[#6366F1]" />
                       </span>
                       <span className="font-mono tabular-nums text-xs text-muted-foreground">

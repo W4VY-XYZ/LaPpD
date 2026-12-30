@@ -81,7 +81,7 @@ export function JoinInviteCard({ inviteCode }: JoinInviteCardProps) {
           <LappdLogo size={26} wordmarkClassName="text-xs tracking-[0.2em] text-muted-foreground" />
         </div>
 
-        <div className="rounded-2xl border border-border bg-[#111114] p-7 sm:p-8 shadow-[0_20px_60px_-25px_rgba(0,0,0,0.75)]">
+        <div className="rounded-2xl border border-border bg-card p-7 sm:p-8 shadow-[0_20px_60px_-25px_rgba(0,0,0,0.75)]">
           {preview === undefined ? (
             <div className="flex flex-col items-center justify-center py-10 gap-3 text-muted-foreground">
               <Loader2 className="h-5 w-5 animate-spin text-[#6366F1]" />
@@ -89,7 +89,7 @@ export function JoinInviteCard({ inviteCode }: JoinInviteCardProps) {
             </div>
           ) : preview === null ? (
             <div className="text-center py-6 space-y-3">
-              <div className="mx-auto flex h-11 w-11 items-center justify-center rounded-xl border border-border bg-[#09090B] text-[#F43F5E]">
+              <div className="mx-auto flex h-11 w-11 items-center justify-center rounded-xl border border-border bg-background text-[#F43F5E]">
                 <ShieldAlert className="h-5 w-5" />
               </div>
               <h1 className="text-lg font-medium tracking-tight text-foreground">
@@ -105,7 +105,7 @@ export function JoinInviteCard({ inviteCode }: JoinInviteCardProps) {
               <div className="pt-2">
                 <Link
                   href="/dashboard"
-                  className="inline-flex h-10 items-center rounded-xl border border-border bg-[#18181C] hover:bg-[#1F1F25] px-4 text-xs font-medium text-foreground transition-colors"
+                  className="inline-flex h-10 items-center rounded-xl border border-border bg-secondary hover:bg-accent px-4 text-xs font-medium text-foreground transition-colors"
                 >
                   Go to Dashboard
                 </Link>
@@ -125,7 +125,7 @@ export function JoinInviteCard({ inviteCode }: JoinInviteCardProps) {
                 </p>
               </div>
 
-              <div className="grid grid-cols-2 gap-3 rounded-xl border border-border bg-[#09090B] p-4">
+              <div className="grid grid-cols-2 gap-3 rounded-xl border border-border bg-background p-4">
                 <div>
                   <p className="flex items-center gap-1.5 text-[11px] text-muted-foreground">
                     <Calendar className="h-3.5 w-3.5" />
@@ -166,7 +166,7 @@ export function JoinInviteCard({ inviteCode }: JoinInviteCardProps) {
               )}
 
               <AuthLoading>
-                <div className="flex h-11 items-center justify-center rounded-xl border border-border bg-[#18181C]">
+                <div className="flex h-11 items-center justify-center rounded-xl border border-border bg-secondary">
                   <Loader2 className="h-4 w-4 animate-spin text-muted-foreground" />
                 </div>
               </AuthLoading>
@@ -200,7 +200,7 @@ export function JoinInviteCard({ inviteCode }: JoinInviteCardProps) {
                   </Link>
                   <Link
                     href={`/sign-up?redirect_url=${redirectParam}`}
-                    className="w-full h-10 inline-flex items-center justify-center rounded-xl border border-border bg-[#18181C] hover:bg-[#1F1F25] text-xs font-medium text-foreground transition-colors"
+                    className="w-full h-10 inline-flex items-center justify-center rounded-xl border border-border bg-secondary hover:bg-accent text-xs font-medium text-foreground transition-colors"
                   >
                     Create a new account
                   </Link>

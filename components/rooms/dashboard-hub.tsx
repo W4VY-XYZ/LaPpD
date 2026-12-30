@@ -74,7 +74,7 @@ function RoomsGrid({
         transition={{ duration: 0.4, ease: [0.22, 1, 0.36, 1] }}
         className="rounded-2xl border border-border bg-card p-10 sm:p-14 text-center"
       >
-        <div className="mx-auto mb-5 flex h-12 w-12 items-center justify-center rounded-2xl border border-border bg-[#09090B] text-[#6366F1]">
+        <div className="mx-auto mb-5 flex h-12 w-12 items-center justify-center rounded-2xl border border-border bg-background text-[#6366F1]">
           <Trophy className="h-5 w-5" />
         </div>
         <h2 className="text-lg font-medium tracking-tight text-foreground">
@@ -96,7 +96,7 @@ function RoomsGrid({
           <button
             type="button"
             onClick={onJoinOpen}
-            className="h-10 inline-flex items-center gap-2 rounded-xl border border-border bg-[#18181C] hover:bg-[#1F1F25] px-4 text-xs font-medium text-foreground transition-colors"
+            className="h-10 inline-flex items-center gap-2 rounded-xl border border-border bg-secondary hover:bg-accent px-4 text-xs font-medium text-foreground transition-colors"
           >
             <KeyRound className="h-3.5 w-3.5 text-muted-foreground" />
             <span>Join via Code</span>
@@ -121,26 +121,26 @@ function RoomsGrid({
         >
           <Link
             href={`/room/${room._id}`}
-            className="group flex h-full flex-col justify-between rounded-2xl border border-border bg-[#111114] p-6 transition-all duration-200 hover:border-zinc-700 hover:bg-[#141418]"
+            className="group flex h-full flex-col justify-between rounded-2xl border border-border bg-card p-6 transition-all duration-200 hover:border-ring/40 hover:bg-muted"
           >
             <div>
               <div className="flex items-start justify-between gap-3">
                 <div className="min-w-0">
                   <div className="flex items-center gap-2">
-                    <span className="inline-flex items-center rounded-md border border-border bg-[#09090B] px-2 py-0.5 font-mono text-[10px] font-medium text-muted-foreground">
+                    <span className="inline-flex items-center rounded-md border border-border bg-background px-2 py-0.5 font-mono text-[10px] font-medium text-muted-foreground">
                       {room.baseCurrency}
                     </span>
                     <span
                       className={`inline-flex items-center rounded-md px-2 py-0.5 font-mono tabular-nums text-[10px] font-medium ${
                         room.rank === 1
                           ? "bg-[#10B981]/12 text-[#10B981]"
-                          : "bg-[#18181C] text-muted-foreground"
+                          : "bg-secondary text-muted-foreground"
                       }`}
                     >
                       Rank #{room.rank}
                     </span>
                   </div>
-                  <h3 className="mt-3 truncate text-base font-medium tracking-tight text-foreground group-hover:text-white">
+                  <h3 className="mt-3 truncate text-base font-medium tracking-tight text-foreground group-hover:text-foreground">
                     {room.name}
                   </h3>
                 </div>
@@ -191,7 +191,7 @@ function RoomsGrid({
               <button
                 type="button"
                 onClick={(e) => handleCopyInvite(e, room._id, room.inviteCode)}
-                className="inline-flex items-center gap-1 rounded-md px-2 py-1 font-mono text-[11px] text-muted-foreground hover:bg-[#18181C] hover:text-foreground transition-colors"
+                className="inline-flex items-center gap-1 rounded-md px-2 py-1 font-mono text-[11px] text-muted-foreground hover:bg-secondary hover:text-foreground transition-colors"
                 title="Copy invite link"
               >
                 {copiedId === room._id ? (
@@ -258,7 +258,7 @@ export function DashboardHub() {
             {[0, 1, 2].map((i) => (
               <div
                 key={i}
-                className="h-52 rounded-2xl border border-border bg-[#111114] p-6 animate-pulse"
+                className="h-52 rounded-2xl border border-border bg-card p-6 animate-pulse"
               />
             ))}
           </div>

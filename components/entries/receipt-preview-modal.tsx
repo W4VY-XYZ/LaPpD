@@ -196,7 +196,7 @@ export function ReceiptPreviewModal({
               animate={{ opacity: 1, y: 0, scale: 1 }}
               exit={{ opacity: 0, y: 8, scale: 0.98 }}
               transition={{ duration: 0.22, ease: [0.22, 1, 0.36, 1] }}
-              className="relative z-10 flex w-full max-w-2xl max-h-[90vh] flex-col overflow-hidden rounded-2xl border border-border bg-[#111114] shadow-2xl"
+              className="relative z-10 flex w-full max-w-2xl max-h-[90vh] flex-col overflow-hidden rounded-2xl border border-border bg-card shadow-2xl"
             >
               {/* Header */}
               <div className="flex items-start justify-between gap-4 border-b border-border px-6 py-4">
@@ -237,7 +237,7 @@ export function ReceiptPreviewModal({
                     <button
                       type="button"
                       onClick={() => setZoomed((z) => !z)}
-                      className="rounded-lg p-2 text-muted-foreground hover:bg-[#18181C] hover:text-foreground transition-colors"
+                      className="rounded-lg p-2 text-muted-foreground hover:bg-secondary hover:text-foreground transition-colors"
                       aria-label={zoomed ? "Fit to frame" : "Zoom in"}
                     >
                       {zoomed ? (
@@ -250,7 +250,7 @@ export function ReceiptPreviewModal({
                   <button
                     type="button"
                     onClick={onClose}
-                    className="rounded-lg p-2 text-muted-foreground hover:bg-[#18181C] hover:text-foreground transition-colors"
+                    className="rounded-lg p-2 text-muted-foreground hover:bg-secondary hover:text-foreground transition-colors"
                     aria-label="Close modal"
                   >
                     <X className="h-4 w-4" />
@@ -259,7 +259,7 @@ export function ReceiptPreviewModal({
               </div>
 
               {/* Amount Summary Strip */}
-              <div className="flex flex-wrap items-center justify-between gap-3 border-b border-border bg-[#09090B] px-6 py-3">
+              <div className="flex flex-wrap items-center justify-between gap-3 border-b border-border bg-background px-6 py-3">
                 <div>
                   <p className="text-[11px] text-muted-foreground">
                     Normalized ({baseCurrency})
@@ -306,7 +306,7 @@ export function ReceiptPreviewModal({
               )}
 
               {/* Private Receipt Viewport */}
-              <div className="flex-1 overflow-auto bg-[#09090B] p-4 sm:p-6 flex items-center justify-center min-h-[260px]">
+              <div className="flex-1 overflow-auto bg-background p-4 sm:p-6 flex items-center justify-center min-h-[260px]">
                 {loadingImage ? (
                   <div className="flex flex-col items-center gap-2.5 text-muted-foreground">
                     <Loader2 className="h-5 w-5 animate-spin text-[#6366F1]" />
@@ -339,7 +339,7 @@ export function ReceiptPreviewModal({
 
               {/* Footer Actions */}
               {(canPeerReview || canDelete) && (
-                <div className="flex flex-wrap items-center justify-between gap-3 border-t border-border bg-[#111114] px-6 py-4">
+                <div className="flex flex-wrap items-center justify-between gap-3 border-t border-border bg-card px-6 py-4">
                   {canPeerReview ? (
                     <>
                       <p className="text-xs text-muted-foreground">
@@ -381,7 +381,7 @@ export function ReceiptPreviewModal({
                         type="button"
                         disabled={actionBusy}
                         onClick={handleDelete}
-                        className="h-9 inline-flex items-center gap-1.5 rounded-xl border border-border bg-[#18181C] hover:border-[#F43F5E]/40 hover:text-[#F43F5E] px-3.5 text-xs font-medium text-muted-foreground transition-colors disabled:opacity-50"
+                        className="h-9 inline-flex items-center gap-1.5 rounded-xl border border-border bg-secondary hover:border-[#F43F5E]/40 hover:text-[#F43F5E] px-3.5 text-xs font-medium text-muted-foreground transition-colors disabled:opacity-50"
                       >
                         {actionBusy ? (
                           <Loader2 className="h-3.5 w-3.5 animate-spin" />

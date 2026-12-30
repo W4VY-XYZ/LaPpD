@@ -15,7 +15,7 @@ export default function SSOCallbackPage() {
   }, [clerk]);
 
   return (
-    <div className="min-h-screen flex flex-col items-center justify-center gap-3 bg-[#09090B] text-muted-foreground">
+    <div className="min-h-screen flex flex-col items-center justify-center gap-3 bg-background text-muted-foreground">
       <Loader2 className="h-5 w-5 animate-spin text-[#6366F1]" />
       <p className="text-sm">Completing sign-in...</p>
     </div>

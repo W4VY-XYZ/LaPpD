@@ -55,7 +55,7 @@ export function AppHeader({ rightSlot }: AppHeaderProps) {
           <nav className="hidden sm:flex items-center gap-1">
             <Link
               href="/dashboard"
-              className="inline-flex items-center gap-1.5 rounded-lg px-2.5 py-1.5 text-xs font-medium text-muted-foreground hover:bg-[#18181C] hover:text-foreground transition-colors"
+              className="inline-flex items-center gap-1.5 rounded-lg px-2.5 py-1.5 text-xs font-medium text-muted-foreground hover:bg-secondary hover:text-foreground transition-colors"
             >
               <LayoutGrid className="h-3.5 w-3.5" />
               <span>Arenas</span>
@@ -80,7 +80,7 @@ export function AppHeader({ rightSlot }: AppHeaderProps) {
                   className="h-6 w-6 rounded-full object-cover"
                 />
               ) : (
-                <span className="flex h-6 w-6 items-center justify-center rounded-full bg-[#1C1C22] font-mono text-[10px] font-medium text-foreground">
+                <span className="flex h-6 w-6 items-center justify-center rounded-full bg-accent font-mono text-[10px] font-medium text-foreground">
                   {initials}
                 </span>
               )}
@@ -112,7 +112,7 @@ export function AppHeader({ rightSlot }: AppHeaderProps) {
                   <button
                     type="button"
                     onClick={() => void signOut({ redirectUrl: "/" })}
-                    className="w-full flex items-center gap-2 rounded-lg px-2.5 py-2 text-xs text-muted-foreground hover:bg-[#18181C] hover:text-[#F43F5E] transition-colors"
+                    className="w-full flex items-center gap-2 rounded-lg px-2.5 py-2 text-xs text-muted-foreground hover:bg-secondary hover:text-[#F43F5E] transition-colors"
                   >
                     <LogOut className="h-3.5 w-3.5" />
                     <span>Sign out</span>

@@ -120,14 +120,14 @@ export function PendingQueue({
               layout
               initial={{ opacity: 0, y: 8 }}
               animate={{ opacity: 1, y: 0 }}
-              className="flex flex-col gap-3 rounded-xl border border-border bg-[#111114] p-4 sm:flex-row sm:items-center sm:justify-between"
+              className="flex flex-col gap-3 rounded-xl border border-border bg-card p-4 sm:flex-row sm:items-center sm:justify-between"
             >
               <div className="min-w-0 space-y-1">
                 <div className="flex flex-wrap items-center gap-2">
                   <span className="text-sm font-medium text-foreground">
                     {entry.title}
                   </span>
-                  <span className="rounded-md border border-border bg-[#09090B] px-2 py-0.5 text-[10px] capitalize text-muted-foreground">
+                  <span className="rounded-md border border-border bg-background px-2 py-0.5 text-[10px] capitalize text-muted-foreground">
                     {entry.category}
                   </span>
                 </div>
@@ -156,7 +156,7 @@ export function PendingQueue({
                 <button
                   type="button"
                   onClick={() => onInspectReceipt(entry)}
-                  className="h-8 inline-flex items-center gap-1.5 rounded-lg border border-border bg-[#18181C] hover:bg-[#1F1F25] px-3 text-xs font-medium text-foreground transition-colors"
+                  className="h-8 inline-flex items-center gap-1.5 rounded-lg border border-border bg-secondary hover:bg-accent px-3 text-xs font-medium text-foreground transition-colors"
                 >
                   <Eye className="h-3.5 w-3.5 text-muted-foreground" />
                   <span>View Receipt</span>
@@ -171,7 +171,7 @@ export function PendingQueue({
                       type="button"
                       disabled={isBusy}
                       onClick={() => void handleDelete(entry._id)}
-                      className="h-8 inline-flex items-center justify-center rounded-lg border border-border bg-[#09090B] px-2.5 text-muted-foreground hover:border-[#F43F5E]/40 hover:text-[#F43F5E] transition-colors disabled:opacity-50"
+                      className="h-8 inline-flex items-center justify-center rounded-lg border border-border bg-background px-2.5 text-muted-foreground hover:border-[#F43F5E]/40 hover:text-[#F43F5E] transition-colors disabled:opacity-50"
                       aria-label="Delete pending entry"
                     >
                       {isBusy ? (

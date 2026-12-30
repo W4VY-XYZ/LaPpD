@@ -53,16 +53,16 @@ function ArenaContent({ roomId }: { roomId: Id<"rooms"> }) {
   if (dashboard === undefined) {
     return (
       <div className="space-y-6 animate-pulse">
-        <div className="h-20 rounded-2xl border border-border bg-[#111114]" />
+        <div className="h-20 rounded-2xl border border-border bg-card" />
         <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
           {[0, 1].map((i) => (
             <div
               key={i}
-              className="h-44 rounded-2xl border border-border bg-[#111114]"
+              className="h-44 rounded-2xl border border-border bg-card"
             />
           ))}
         </div>
-        <div className="h-80 rounded-2xl border border-border bg-[#111114]" />
+        <div className="h-80 rounded-2xl border border-border bg-card" />
       </div>
     );
   }
@@ -133,18 +133,18 @@ function ArenaContent({ roomId }: { roomId: Id<"rooms"> }) {
             <h1 className="text-2xl sm:text-3xl font-medium tracking-tight text-foreground">
               {room.name}
             </h1>
-            <span className="rounded-lg border border-border bg-[#111114] px-2.5 py-0.5 font-mono text-xs text-muted-foreground">
+            <span className="rounded-lg border border-border bg-card px-2.5 py-0.5 font-mono text-xs text-muted-foreground">
               {room.baseCurrency}
             </span>
           </div>
 
           <div className="mt-2.5 flex flex-wrap items-center gap-2 text-xs text-muted-foreground">
-            <span className="inline-flex items-center gap-1.5 rounded-lg border border-border bg-[#111114] px-2.5 py-1 font-mono tabular-nums">
+            <span className="inline-flex items-center gap-1.5 rounded-lg border border-border bg-card px-2.5 py-1 font-mono tabular-nums">
               <Calendar className="h-3.5 w-3.5" />
               {formatSeasonWindow(room.startsAt, room.endsAt)}
             </span>
 
-            <span className="inline-flex items-center gap-1.5 rounded-lg border border-border bg-[#111114] px-2.5 py-1 font-mono tabular-nums">
+            <span className="inline-flex items-center gap-1.5 rounded-lg border border-border bg-card px-2.5 py-1 font-mono tabular-nums">
               <Users className="h-3.5 w-3.5" />
               {members.length}/{room.maxMembers} players
             </span>
@@ -152,7 +152,7 @@ function ArenaContent({ roomId }: { roomId: Id<"rooms"> }) {
             {editingFx ? (
               <form
                 onSubmit={handleSaveFx}
-                className="inline-flex items-center gap-1.5 rounded-lg border border-[#6366F1]/50 bg-[#111114] px-2 py-0.5"
+                className="inline-flex items-center gap-1.5 rounded-lg border border-[#6366F1]/50 bg-card px-2 py-0.5"
               >
                 <span className="font-mono text-[11px] text-muted-foreground">
                   1 USD =
@@ -163,7 +163,7 @@ function ArenaContent({ roomId }: { roomId: Id<"rooms"> }) {
                   step="any"
                   value={fxInput}
                   onChange={(e) => setFxInput(e.target.value)}
-                  className="w-20 bg-[#09090B] rounded px-1.5 py-0.5 font-mono tabular-nums text-xs text-foreground focus:outline-none"
+                  className="w-20 bg-background rounded px-1.5 py-0.5 font-mono tabular-nums text-xs text-foreground focus:outline-none"
                   autoFocus
                 />
                 <span className="font-mono text-[11px] text-muted-foreground">
@@ -172,7 +172,7 @@ function ArenaContent({ roomId }: { roomId: Id<"rooms"> }) {
                 <button
                   type="submit"
                   disabled={savingFx}
-                  className="rounded p-1 text-[#10B981] hover:bg-[#18181C]"
+                  className="rounded p-1 text-[#10B981] hover:bg-secondary"
                   aria-label="Save FX rate"
                 >
                   {savingFx ? (
@@ -184,7 +184,7 @@ function ArenaContent({ roomId }: { roomId: Id<"rooms"> }) {
                 <button
                   type="button"
                   onClick={() => setEditingFx(false)}
-                  className="rounded p-1 text-muted-foreground hover:bg-[#18181C]"
+                  className="rounded p-1 text-muted-foreground hover:bg-secondary"
                   aria-label="Cancel FX edit"
                 >
                   <X className="h-3.5 w-3.5" />
@@ -195,9 +195,9 @@ function ArenaContent({ roomId }: { roomId: Id<"rooms"> }) {
                 type="button"
                 disabled={!isOwner}
                 onClick={isOwner ? openFxEdit : undefined}
-                className={`inline-flex items-center gap-1.5 rounded-lg border border-border bg-[#111114] px-2.5 py-1 font-mono tabular-nums ${
+                className={`inline-flex items-center gap-1.5 rounded-lg border border-border bg-card px-2.5 py-1 font-mono tabular-nums ${
                   isOwner
-                    ? "hover:border-zinc-600 hover:text-foreground transition-colors cursor-pointer"
+                    ? "hover:border-ring/50 hover:text-foreground transition-colors cursor-pointer"
                     : "cursor-default"
                 }`}
                 title={
@@ -224,7 +224,7 @@ function ArenaContent({ roomId }: { roomId: Id<"rooms"> }) {
           <button
             type="button"
             onClick={handleCopyInvite}
-            className="h-10 inline-flex items-center gap-2 rounded-xl border border-border bg-[#111114] hover:bg-[#18181C] px-3.5 text-xs font-medium text-foreground transition-colors"
+            className="h-10 inline-flex items-center gap-2 rounded-xl border border-border bg-card hover:bg-secondary px-3.5 text-xs font-medium text-foreground transition-colors"
           >
             {copied ? (
               <>
@@ -273,7 +273,7 @@ function ArenaContent({ roomId }: { roomId: Id<"rooms"> }) {
       />
 
       {/* Mobile Tab Switcher for Bottom Split View */}
-      <div className="flex items-center gap-1 rounded-xl border border-border bg-[#111114] p-1 lg:hidden">
+      <div className="flex items-center gap-1 rounded-xl border border-border bg-card p-1 lg:hidden">
         <button
           type="button"
           onClick={() => setMobileTab("ledger")}
@@ -356,7 +356,7 @@ export function ArenaDashboard({ roomId }: { roomId: string }) {
         </Authenticated>
 
         <Unauthenticated>
-          <div className="rounded-2xl border border-border bg-[#111114] p-10 text-center">
+          <div className="rounded-2xl border border-border bg-card p-10 text-center">
             <p className="text-sm text-muted-foreground">
               Sign in to access this arena.
             </p>

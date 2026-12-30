@@ -91,7 +91,7 @@ export function CreateRoomModal({ open, onClose }: CreateRoomModalProps) {
             animate={{ opacity: 1, y: 0, scale: 1 }}
             exit={{ opacity: 0, y: 8, scale: 0.98 }}
             transition={{ duration: 0.22, ease: [0.22, 1, 0.36, 1] }}
-            className="relative z-10 w-full max-w-md rounded-2xl border border-border bg-[#111114] p-6 shadow-2xl"
+            className="relative z-10 w-full max-w-md rounded-2xl border border-border bg-card p-6 shadow-2xl"
           >
             <div className="flex items-start justify-between mb-5">
               <div>
@@ -106,7 +106,7 @@ export function CreateRoomModal({ open, onClose }: CreateRoomModalProps) {
               <button
                 type="button"
                 onClick={onClose}
-                className="rounded-lg p-1.5 text-muted-foreground hover:bg-[#18181C] hover:text-foreground transition-colors"
+                className="rounded-lg p-1.5 text-muted-foreground hover:bg-secondary hover:text-foreground transition-colors"
                 aria-label="Close dialog"
               >
                 <X className="h-4 w-4" />
@@ -130,7 +130,7 @@ export function CreateRoomModal({ open, onClose }: CreateRoomModalProps) {
                   value={name}
                   onChange={(e) => setName(e.target.value)}
                   placeholder="2027 Hustle War"
-                  className="w-full h-10 rounded-xl border border-border bg-[#09090B] px-3.5 text-sm text-foreground placeholder:text-muted-foreground/50 focus:outline-none focus:ring-2 focus:ring-primary/50 focus:border-primary transition-all"
+                  className="w-full h-10 rounded-xl border border-border bg-background px-3.5 text-sm text-foreground placeholder:text-muted-foreground/50 focus:outline-none focus:ring-2 focus:ring-primary/50 focus:border-primary transition-all"
                 />
               </div>
 
@@ -139,7 +139,7 @@ export function CreateRoomModal({ open, onClose }: CreateRoomModalProps) {
                   <span className="block text-xs font-medium text-muted-foreground">
                     Base currency
                   </span>
-                  <div className="grid grid-cols-2 rounded-xl border border-border bg-[#09090B] p-1">
+                  <div className="grid grid-cols-2 rounded-xl border border-border bg-background p-1">
                     {(["NGN", "USD"] as const).map((curr) => (
                       <button
                         key={curr}
@@ -172,7 +172,7 @@ export function CreateRoomModal({ open, onClose }: CreateRoomModalProps) {
                     required
                     value={usdToNgnRate}
                     onChange={(e) => setUsdToNgnRate(e.target.value)}
-                    className="w-full h-10 rounded-xl border border-border bg-[#09090B] px-3.5 text-sm font-mono tabular-nums text-foreground focus:outline-none focus:ring-2 focus:ring-primary/50 focus:border-primary transition-all"
+                    className="w-full h-10 rounded-xl border border-border bg-background px-3.5 text-sm font-mono tabular-nums text-foreground focus:outline-none focus:ring-2 focus:ring-primary/50 focus:border-primary transition-all"
                   />
                 </div>
               </div>
@@ -191,7 +191,7 @@ export function CreateRoomModal({ open, onClose }: CreateRoomModalProps) {
                     required
                     value={startDate}
                     onChange={(e) => setStartDate(e.target.value)}
-                    className="w-full h-10 rounded-xl border border-border bg-[#09090B] px-3 text-xs font-mono tabular-nums text-foreground focus:outline-none focus:ring-2 focus:ring-primary/50 focus:border-primary transition-all"
+                    className="w-full h-10 rounded-xl border border-border bg-background px-3 text-xs font-mono tabular-nums text-foreground focus:outline-none focus:ring-2 focus:ring-primary/50 focus:border-primary transition-all"
                   />
                 </div>
 
@@ -208,7 +208,7 @@ export function CreateRoomModal({ open, onClose }: CreateRoomModalProps) {
                     required
                     value={endDate}
                     onChange={(e) => setEndDate(e.target.value)}
-                    className="w-full h-10 rounded-xl border border-border bg-[#09090B] px-3 text-xs font-mono tabular-nums text-foreground focus:outline-none focus:ring-2 focus:ring-primary/50 focus:border-primary transition-all"
+                    className="w-full h-10 rounded-xl border border-border bg-background px-3 text-xs font-mono tabular-nums text-foreground focus:outline-none focus:ring-2 focus:ring-primary/50 focus:border-primary transition-all"
                   />
                 </div>
               </div>
@@ -224,7 +224,7 @@ export function CreateRoomModal({ open, onClose }: CreateRoomModalProps) {
                   id="max-members"
                   value={maxMembers}
                   onChange={(e) => setMaxMembers(e.target.value)}
-                  className="w-full h-10 rounded-xl border border-border bg-[#09090B] px-3 text-sm text-foreground focus:outline-none focus:ring-2 focus:ring-primary/50 focus:border-primary transition-all"
+                  className="w-full h-10 rounded-xl border border-border bg-background px-3 text-sm text-foreground focus:outline-none focus:ring-2 focus:ring-primary/50 focus:border-primary transition-all"
                 >
                   <option value="2">2 players (Head-to-Head)</option>
                   <option value="3">3 players</option>
@@ -243,7 +243,7 @@ export function CreateRoomModal({ open, onClose }: CreateRoomModalProps) {
                 <button
                   type="button"
                   onClick={onClose}
-                  className="h-10 rounded-xl border border-border px-4 text-xs font-medium text-muted-foreground hover:bg-[#18181C] hover:text-foreground transition-colors"
+                  className="h-10 rounded-xl border border-border px-4 text-xs font-medium text-muted-foreground hover:bg-secondary hover:text-foreground transition-colors"
                 >
                   Cancel
                 </button>

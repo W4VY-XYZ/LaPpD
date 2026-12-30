@@ -81,8 +81,8 @@ export function ArenaScoreboard({
               }}
               className={`relative rounded-2xl border p-5 transition-colors ${
                 isLeading
-                  ? "border-[#10B981]/35 bg-[#111114]"
-                  : "border-border bg-[#111114]"
+                  ? "border-[#10B981]/35 bg-card"
+                  : "border-border bg-card"
               }`}
             >
               <div className="flex items-start justify-between gap-3">
@@ -95,12 +95,12 @@ export function ArenaScoreboard({
                         className="h-10 w-10 rounded-full object-cover border border-border"
                       />
                     ) : (
-                      <span className="flex h-10 w-10 items-center justify-center rounded-full border border-border bg-[#18181C] font-mono text-xs font-medium text-foreground">
+                      <span className="flex h-10 w-10 items-center justify-center rounded-full border border-border bg-secondary font-mono text-xs font-medium text-foreground">
                         {initials}
                       </span>
                     )}
                     <span
-                      className="absolute -bottom-0.5 -right-0.5 h-3 w-3 rounded-full border-2 border-[#111114]"
+                      className="absolute -bottom-0.5 -right-0.5 h-3 w-3 rounded-full border-2 border-card"
                       style={{ backgroundColor: color }}
                     />
                   </div>
@@ -111,7 +111,7 @@ export function ArenaScoreboard({
                         {member.name}
                       </p>
                       {isMe && (
-                        <span className="rounded bg-[#18181C] px-1.5 py-0.5 text-[10px] text-muted-foreground">
+                        <span className="rounded bg-secondary px-1.5 py-0.5 text-[10px] text-muted-foreground">
                           You
                         </span>
                       )}
@@ -127,7 +127,7 @@ export function ArenaScoreboard({
                   className={`inline-flex items-center gap-1 rounded-lg px-2 py-1 font-mono tabular-nums text-xs font-medium shrink-0 ${
                     isLeading
                       ? "bg-[#10B981]/15 text-[#10B981]"
-                      : "bg-[#18181C] text-muted-foreground"
+                      : "bg-secondary text-muted-foreground"
                   }`}
                 >
                   {isLeading && <Crown className="h-3 w-3" />}
@@ -186,7 +186,7 @@ export function ArenaScoreboard({
               </div>
 
               {/* Relative bar */}
-              <div className="mt-4 h-1.5 w-full overflow-hidden rounded-full bg-[#18181C]">
+              <div className="mt-4 h-1.5 w-full overflow-hidden rounded-full bg-secondary">
                 <motion.div
                   initial={{ width: 0 }}
                   animate={{ width: `${barPct}%` }}
@@ -202,7 +202,7 @@ export function ArenaScoreboard({
 
       {/* Head-to-Head Proportional Split Bar */}
       {members.length > 1 && totalPool > 0 && (
-        <div className="rounded-2xl border border-border bg-[#111114] p-4">
+        <div className="rounded-2xl border border-border bg-card p-4">
           <div className="mb-2.5 flex items-center justify-between text-xs">
             <span className="text-muted-foreground">
               Arena share (verified earnings)
@@ -212,7 +212,7 @@ export function ArenaScoreboard({
             </span>
           </div>
 
-          <div className="flex h-2.5 w-full overflow-hidden rounded-full bg-[#09090B]">
+          <div className="flex h-2.5 w-full overflow-hidden rounded-full bg-background">
             {members.map((member, index) => {
               const pct = (member.verifiedTotalMinor / totalPool) * 100;
               if (pct <= 0) return null;

@@ -58,7 +58,7 @@ export function DisputeModal({
             animate={{ opacity: 1, y: 0, scale: 1 }}
             exit={{ opacity: 0, y: 8, scale: 0.98 }}
             transition={{ duration: 0.2 }}
-            className="relative z-10 w-full max-w-md rounded-2xl border border-[#F43F5E]/30 bg-[#111114] p-6 shadow-2xl"
+            className="relative z-10 w-full max-w-md rounded-2xl border border-[#F43F5E]/30 bg-card p-6 shadow-2xl"
           >
             <div className="flex items-start justify-between mb-4">
               <div className="flex items-center gap-2.5">
@@ -78,7 +78,7 @@ export function DisputeModal({
               <button
                 type="button"
                 onClick={onClose}
-                className="rounded-lg p-1.5 text-muted-foreground hover:bg-[#18181C] hover:text-foreground transition-colors"
+                className="rounded-lg p-1.5 text-muted-foreground hover:bg-secondary hover:text-foreground transition-colors"
                 aria-label="Close dialog"
               >
                 <X className="h-4 w-4" />
@@ -101,7 +101,7 @@ export function DisputeModal({
                   value={reason}
                   onChange={(e) => setReason(e.target.value)}
                   placeholder="Amount on receipt does not match logged total, or this looks like regular salary..."
-                  className="w-full rounded-xl border border-border bg-[#09090B] p-3 text-sm text-foreground placeholder:text-muted-foreground/50 focus:outline-none focus:ring-2 focus:ring-[#F43F5E]/40 focus:border-[#F43F5E] transition-all resize-none"
+                  className="w-full rounded-xl border border-border bg-background p-3 text-sm text-foreground placeholder:text-muted-foreground/50 focus:outline-none focus:ring-2 focus:ring-[#F43F5E]/40 focus:border-[#F43F5E] transition-all resize-none"
                 />
               </div>
 
@@ -115,7 +115,7 @@ export function DisputeModal({
                 <button
                   type="button"
                   onClick={onClose}
-                  className="h-9 rounded-xl border border-border px-3.5 text-xs font-medium text-muted-foreground hover:bg-[#18181C] hover:text-foreground transition-colors"
+                  className="h-9 rounded-xl border border-border px-3.5 text-xs font-medium text-muted-foreground hover:bg-secondary hover:text-foreground transition-colors"
                 >
                   Cancel
                 </button>

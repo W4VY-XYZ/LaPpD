@@ -73,11 +73,11 @@ function RoomEntriesContent({ roomId }: { roomId: Id<"rooms"> }) {
             {room.name}
           </h1>
           <div className="mt-2 flex flex-wrap items-center gap-2 text-xs text-muted-foreground">
-            <span className="inline-flex items-center gap-1.5 rounded-lg border border-border bg-[#111114] px-2.5 py-1 font-mono tabular-nums">
+            <span className="inline-flex items-center gap-1.5 rounded-lg border border-border bg-card px-2.5 py-1 font-mono tabular-nums">
               <Calendar className="h-3.5 w-3.5" />
               {formatSeasonWindow(room.startsAt, room.endsAt)}
             </span>
-            <span className="inline-flex items-center rounded-lg border border-border bg-[#111114] px-2.5 py-1 font-mono tabular-nums">
+            <span className="inline-flex items-center rounded-lg border border-border bg-card px-2.5 py-1 font-mono tabular-nums">
               1 USD ={" "}
               {new Intl.NumberFormat("en-NG").format(room.usdToNgnRate)} NGN
             </span>
@@ -88,7 +88,7 @@ function RoomEntriesContent({ roomId }: { roomId: Id<"rooms"> }) {
           <button
             type="button"
             onClick={handleCopyInvite}
-            className="h-10 inline-flex items-center gap-2 rounded-xl border border-border bg-[#111114] hover:bg-[#18181C] px-3.5 text-xs font-medium text-foreground transition-colors"
+            className="h-10 inline-flex items-center gap-2 rounded-xl border border-border bg-card hover:bg-secondary px-3.5 text-xs font-medium text-foreground transition-colors"
           >
             {copied ? (
               <>
@@ -123,7 +123,7 @@ function RoomEntriesContent({ roomId }: { roomId: Id<"rooms"> }) {
       />
 
       {/* Entries List */}
-      <section className="rounded-2xl border border-border bg-[#111114] overflow-hidden">
+      <section className="rounded-2xl border border-border bg-card overflow-hidden">
         <div className="flex items-center justify-between border-b border-border px-5 py-4">
           <div className="flex items-center gap-2">
             <ReceiptText className="h-4 w-4 text-muted-foreground" />
@@ -153,7 +153,7 @@ function RoomEntriesContent({ roomId }: { roomId: Id<"rooms"> }) {
                 key={entry._id}
                 type="button"
                 onClick={() => setSelectedEntry(entry)}
-                className="w-full flex items-center justify-between gap-4 px-5 py-3.5 text-left hover:bg-[#18181C]/70 transition-colors"
+                className="w-full flex items-center justify-between gap-4 px-5 py-3.5 text-left hover:bg-secondary/70 transition-colors"
               >
                 <div className="min-w-0">
                   <div className="flex items-center gap-2">
@@ -243,7 +243,7 @@ export function RoomEntriesShell({ roomId }: { roomId: string }) {
         </Authenticated>
 
         <Unauthenticated>
-          <div className="rounded-2xl border border-border bg-[#111114] p-10 text-center">
+          <div className="rounded-2xl border border-border bg-card p-10 text-center">
             <p className="text-sm text-muted-foreground">
               Sign in to access this arena.
             </p>

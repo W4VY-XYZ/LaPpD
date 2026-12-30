@@ -64,7 +64,7 @@ function ActivityIcon({ type }: { type: ActivityItem["type"] }) {
       );
     default:
       return (
-        <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg bg-[#18181C] text-muted-foreground">
+        <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg bg-secondary text-muted-foreground">
           <UserPlus className="h-3.5 w-3.5" />
         </span>
       );
@@ -73,7 +73,7 @@ function ActivityIcon({ type }: { type: ActivityItem["type"] }) {
 
 export function ActivityFeed({ items }: ActivityFeedProps) {
   return (
-    <section className="rounded-2xl border border-border bg-[#111114] overflow-hidden flex flex-col">
+    <section className="rounded-2xl border border-border bg-card overflow-hidden flex flex-col">
       <div className="flex items-center justify-between border-b border-border px-5 py-4">
         <div className="flex items-center gap-2">
           <Activity className="h-4 w-4 text-muted-foreground" />
