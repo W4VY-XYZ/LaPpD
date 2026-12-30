@@ -83,7 +83,8 @@ export default defineSchema({
   roomInvites: defineTable({
     roomId: v.id("rooms"),
     inviterId: v.id("users"),
-    inviteeId: v.id("users"),
+    inviteeId: v.optional(v.id("users")),
+    inviteeEmail: v.optional(v.string()),
     status: v.union(
       v.literal("pending"),
       v.literal("accepted"),
@@ -91,7 +92,8 @@ export default defineSchema({
     ),
   })
     .index("by_invitee_and_status", ["inviteeId", "status"])
-    .index("by_room_and_invitee", ["roomId", "inviteeId"]),
+    .index("by_room_and_invitee", ["roomId", "inviteeId"])
+    .index("by_room_and_status", ["roomId", "status"]),
 
   entryReviews: defineTable({
     entryId: v.id("entries"),

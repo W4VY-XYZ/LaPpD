@@ -168,6 +168,26 @@ export const joinRoom = mutation({
       message: `${user.name} entered the arena`,
     });
 
+    // Auto-accept any matching pending invites for this user (by userId or email)
+    const pendingInvites = await ctx.db
+      .query("roomInvites")
+      .withIndex("by_room_and_status", (q) =>
+        q.eq("roomId", room._id).eq("status", "pending")
+      )
+      .collect();
+    const userEmailLower = user.email.trim().toLowerCase();
+    for (const inv of pendingInvites) {
+      if (
+        inv.inviteeId === user._id ||
+        (userEmailLower && inv.inviteeEmail === userEmailLower)
+      ) {
+        await ctx.db.patch(inv._id, {
+          status: "accepted",
+          inviteeId: user._id,
+        });
+      }
+    }
+
     return room._id;
   },
 });
@@ -737,8 +757,24 @@ export const inviteUserByUsername = mutation({
       .withIndex("by_room", (q) => q.eq("roomId", room._id))
       .collect();
     const capacity = room.maxMembers ?? DEFAULT_MAX_MEMBERS;
-    if (members.length >= capacity) {
+    const remainingSpots = capacity - members.length;
+    if (remainingSpots <= 0) {
       throw new Error(`This arena is already full (${capacity} players max).`);
+    }
+
+    const pendingRoomInvites = await ctx.db
+      .query("roomInvites")
+      .withIndex("by_room_and_status", (q) =>
+        q.eq("roomId", room._id).eq("status", "pending")
+      )
+      .collect();
+
+    if (pendingRoomInvites.length >= remainingSpots) {
+      throw new Error(
+        `Pending invite limit reached (${pendingRoomInvites.length}/${remainingSpots} open ${
+          remainingSpots === 1 ? "spot" : "spots"
+        }). Revoke an existing invite to send a new one.`
+      );
     }
 
     // Try exact index match first, then case-insensitive fallback
@@ -831,8 +867,28 @@ export const inviteByEmail = mutation({
       .withIndex("by_room", (q) => q.eq("roomId", room._id))
       .collect();
     const capacity = room.maxMembers ?? DEFAULT_MAX_MEMBERS;
-    if (members.length >= capacity) {
+    const remainingSpots = capacity - members.length;
+    if (remainingSpots <= 0) {
       throw new Error(`This arena is already full (${capacity} players max).`);
+    }
+
+    const pendingRoomInvites = await ctx.db
+      .query("roomInvites")
+      .withIndex("by_room_and_status", (q) =>
+        q.eq("roomId", room._id).eq("status", "pending")
+      )
+      .collect();
+
+    if (pendingRoomInvites.some((inv) => inv.inviteeEmail === normalizedEmail)) {
+      throw new Error(`An invitation is already pending for ${normalizedEmail}.`);
+    }
+
+    if (pendingRoomInvites.length >= remainingSpots) {
+      throw new Error(
+        `Pending invite limit reached (${pendingRoomInvites.length}/${remainingSpots} open ${
+          remainingSpots === 1 ? "spot" : "spots"
+        }). Revoke an existing invite to send a new one.`
+      );
     }
 
     // Check if an existing user already has this email
@@ -852,22 +908,22 @@ export const inviteByEmail = mutation({
         throw new Error(`${normalizedEmail} is already in this arena.`);
       }
 
-      const existingInvites = await ctx.db
-        .query("roomInvites")
-        .withIndex("by_room_and_invitee", (q) =>
-          q.eq("roomId", room._id).eq("inviteeId", existingTarget._id)
-        )
-        .collect();
-
-      if (!existingInvites.some((inv) => inv.status === "pending")) {
-        await ctx.db.insert("roomInvites", {
-          roomId: room._id,
-          inviterId: inviter._id,
-          inviteeId: existingTarget._id,
-          status: "pending",
-        });
+      if (
+        pendingRoomInvites.some((inv) => inv.inviteeId === existingTarget._id)
+      ) {
+        throw new Error(
+          `An invitation is already pending for ${normalizedEmail}.`
+        );
       }
     }
+
+    await ctx.db.insert("roomInvites", {
+      roomId: room._id,
+      inviterId: inviter._id,
+      inviteeId: existingTarget?._id,
+      inviteeEmail: normalizedEmail,
+      status: "pending",
+    });
 
     await ctx.scheduler.runAfter(0, internal.emails.sendRoomInviteEmail, {
       to: normalizedEmail,
@@ -881,6 +937,87 @@ export const inviteByEmail = mutation({
       email: normalizedEmail,
       existingUser: Boolean(existingTarget),
     };
+  },
+});
+
+export const listRoomPendingInvites = query({
+  args: {
+    roomId: v.id("rooms"),
+  },
+  handler: async (ctx, args) => {
+    const user = await getAuthenticatedUser(ctx);
+    const membership = await assertRoomMember(ctx, args.roomId, user._id);
+    const room = await ctx.db.get(args.roomId);
+    if (!room) {
+      throw new Error("Arena not found.");
+    }
+
+    const [members, pendingInvites] = await Promise.all([
+      ctx.db
+        .query("roomMembers")
+        .withIndex("by_room", (q) => q.eq("roomId", args.roomId))
+        .collect(),
+      ctx.db
+        .query("roomInvites")
+        .withIndex("by_room_and_status", (q) =>
+          q.eq("roomId", args.roomId).eq("status", "pending")
+        )
+        .order("desc")
+        .collect(),
+    ]);
+
+    const capacity = room.maxMembers ?? DEFAULT_MAX_MEMBERS;
+    const remainingSpots = Math.max(0, capacity - members.length);
+
+    const enriched = await Promise.all(
+      pendingInvites.map(async (inv) => {
+        const [inviter, invitee] = await Promise.all([
+          ctx.db.get(inv.inviterId),
+          inv.inviteeId ? ctx.db.get(inv.inviteeId) : Promise.resolve(null),
+        ]);
+
+        const canRevoke =
+          membership.role === "owner" || inv.inviterId === user._id;
+
+        return {
+          _id: inv._id,
+          _creationTime: inv._creationTime,
+          inviteeName: invitee?.name,
+          inviteeUsername: invitee?.username,
+          inviteeEmail: inv.inviteeEmail ?? invitee?.email,
+          inviterName: inviter?.name ?? "A member",
+          canRevoke,
+        };
+      })
+    );
+
+    return {
+      remainingSpots,
+      pendingCount: enriched.length,
+      invites: enriched,
+    };
+  },
+});
+
+export const revokeInvite = mutation({
+  args: {
+    inviteId: v.id("roomInvites"),
+  },
+  returns: v.null(),
+  handler: async (ctx, args) => {
+    const user = await getAuthenticatedUser(ctx);
+    const invite = await ctx.db.get(args.inviteId);
+    if (!invite) {
+      throw new Error("Invitation not found.");
+    }
+
+    const membership = await assertRoomMember(ctx, invite.roomId, user._id);
+    if (membership.role !== "owner" && invite.inviterId !== user._id) {
+      throw new Error("Only the inviter or room owner can revoke this invite.");
+    }
+
+    await ctx.db.delete(invite._id);
+    return null;
   },
 });
 

@@ -1,15 +1,17 @@
 "use client";
 
 import { useState, type FormEvent } from "react";
-import { useMutation } from "convex/react";
+import { useMutation, useQuery } from "convex/react";
 import { AnimatePresence, motion } from "motion/react";
 import {
   Check,
+  Clock,
   Copy,
   Link2,
   Loader2,
   Mail,
   Send,
+  Trash2,
   UserPlus,
   X,
 } from "lucide-react";
@@ -40,6 +42,11 @@ export function InviteModal({
 }: InviteModalProps) {
   const inviteByUsername = useMutation(api.rooms.inviteUserByUsername);
   const inviteByEmail = useMutation(api.rooms.inviteByEmail);
+  const revokeInvite = useMutation(api.rooms.revokeInvite);
+  const pendingData = useQuery(
+    api.rooms.listRoomPendingInvites,
+    open ? { roomId } : "skip"
+  );
 
   const [copiedCode, setCopiedCode] = useState(false);
   const [copiedLink, setCopiedLink] = useState(false);
@@ -47,8 +54,26 @@ export function InviteModal({
   const [username, setUsername] = useState("");
   const [email, setEmail] = useState("");
   const [sending, setSending] = useState(false);
+  const [revokingId, setRevokingId] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [successMsg, setSuccessMsg] = useState<string | null>(null);
+
+  const atInviteCap =
+    pendingData !== undefined &&
+    pendingData.pendingCount >= pendingData.remainingSpots;
+
+  const handleRevoke = async (inviteId: Id<"roomInvites">) => {
+    setError(null);
+    setSuccessMsg(null);
+    setRevokingId(inviteId);
+    try {
+      await revokeInvite({ inviteId });
+    } catch (err) {
+      setError(cleanErrorMessage(err, "Could not revoke invitation."));
+    } finally {
+      setRevokingId(null);
+    }
+  };
 
   const inviteUrl =
     typeof window !== "undefined"
@@ -141,7 +166,7 @@ export function InviteModal({
             animate={{ opacity: 1, y: 0, scale: 1 }}
             exit={{ opacity: 0, y: 8, scale: 0.98 }}
             transition={{ duration: 0.22, ease: [0.22, 1, 0.36, 1] }}
-            className="relative z-10 w-full max-w-md rounded-2xl border border-border bg-card p-6 shadow-2xl"
+            className="relative z-10 w-full max-w-md max-h-[90vh] overflow-y-auto rounded-2xl border border-border bg-card p-6 shadow-2xl"
           >
             <div className="flex items-start justify-between mb-5">
               <div>
@@ -295,7 +320,7 @@ export function InviteModal({
 
                   <button
                     type="submit"
-                    disabled={sending}
+                    disabled={sending || atInviteCap}
                     className="h-10 shrink-0 inline-flex items-center gap-1.5 rounded-xl bg-[#6366F1] hover:bg-[#818CF8] px-4 text-xs font-medium text-white transition-colors disabled:opacity-50"
                   >
                     {sending ? (
@@ -308,6 +333,16 @@ export function InviteModal({
                     )}
                   </button>
                 </div>
+
+                {atInviteCap && (
+                  <p className="rounded-lg border border-[#F59E0B]/30 bg-[#F59E0B]/10 px-3 py-2 text-xs text-[#F59E0B]">
+                    {pendingData.remainingSpots === 0
+                      ? "This arena is full."
+                      : `Invite limit reached (${pendingData.pendingCount}/${pendingData.remainingSpots} open ${
+                          pendingData.remainingSpots === 1 ? "spot" : "spots"
+                        }). Revoke a pending invite below to invite someone else.`}
+                  </p>
+                )}
 
                 {error && (
                   <p className="rounded-lg border border-[#F43F5E]/30 bg-[#F43F5E]/10 px-3 py-2 text-xs text-[#F43F5E]">
@@ -322,6 +357,68 @@ export function InviteModal({
                   </p>
                 )}
               </form>
+
+              {/* Pending Sent Invites */}
+              {pendingData && pendingData.invites.length > 0 && (
+                <div className="space-y-2 border-t border-border pt-4">
+                  <div className="flex items-center justify-between text-xs">
+                    <span className="inline-flex items-center gap-1.5 font-medium text-muted-foreground">
+                      <Clock className="h-3.5 w-3.5" />
+                      Pending invites
+                    </span>
+                    <span className="font-mono tabular-nums text-[11px] text-muted-foreground">
+                      {pendingData.pendingCount}/{pendingData.remainingSpots}{" "}
+                      slots
+                    </span>
+                  </div>
+
+                  <div className="space-y-1.5 max-h-40 overflow-y-auto">
+                    {pendingData.invites.map((inv) => {
+                      const label = inv.inviteeUsername
+                        ? `@${inv.inviteeUsername}`
+                        : inv.inviteeEmail || inv.inviteeName || "Invited user";
+                      const sub =
+                        inv.inviteeName && inv.inviteeUsername
+                          ? inv.inviteeName
+                          : inv.inviteeEmail && inv.inviteeUsername
+                            ? inv.inviteeEmail
+                            : `Invited by ${inv.inviterName}`;
+                      const isRevoking = revokingId === inv._id;
+
+                      return (
+                        <div
+                          key={inv._id}
+                          className="flex items-center justify-between gap-2 rounded-xl border border-border bg-background px-3 py-2"
+                        >
+                          <div className="min-w-0">
+                            <p className="truncate text-xs font-medium text-foreground">
+                              {label}
+                            </p>
+                            <p className="truncate text-[11px] text-muted-foreground">
+                              {sub}
+                            </p>
+                          </div>
+                          {inv.canRevoke && (
+                            <button
+                              type="button"
+                              disabled={isRevoking}
+                              onClick={() => void handleRevoke(inv._id)}
+                              className="h-7 shrink-0 inline-flex items-center gap-1 rounded-lg border border-border bg-card hover:border-[#F43F5E]/40 hover:text-[#F43F5E] px-2.5 text-[11px] font-medium text-muted-foreground transition-colors disabled:opacity-50"
+                            >
+                              {isRevoking ? (
+                                <Loader2 className="h-3 w-3 animate-spin" />
+                              ) : (
+                                <Trash2 className="h-3 w-3" />
+                              )}
+                              <span>Revoke</span>
+                            </button>
+                          )}
+                        </div>
+                      );
+                    })}
+                  </div>
+                </div>
+              )}
             </div>
           </motion.div>
         </div>
