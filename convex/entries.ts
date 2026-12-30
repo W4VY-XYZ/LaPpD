@@ -310,9 +310,11 @@ export const reviewEntry = mutation({
       await ctx.storage.delete(storageIdToDelete);
     }
 
+    const approvals = allReviews.filter((r) => r.decision === "verify");
     const disputes = allReviews.filter((r) => r.decision === "dispute");
 
-    if (disputes.length === 0) {
+    // Majority wins; 50/50 ties default to disputed to protect scoreboard integrity
+    if (approvals.length > disputes.length) {
       const previousLeader = await computeRoomLeader(ctx, entry.roomId);
 
       await ctx.db.patch(entry._id, {
@@ -324,15 +326,20 @@ export const reviewEntry = mutation({
         receiptPurgedAt: Date.now(),
       });
 
+      const voteSummary =
+        peersRequired > 1
+          ? ` (${approvals.length}-${disputes.length} majority)`
+          : "";
+
       await ctx.db.insert("activityLog", {
         roomId: entry.roomId,
         actorId: reviewer._id,
         entryId: entry._id,
         type: "verified",
-        message: `${reviewer.name} verified ${authorName}'s ${formatMinorForLog(
+        message: `${authorName}'s ${formatMinorForLog(
           entry.normalizedAmountMinor,
           room.baseCurrency
-        )} entry "${entry.title}"`,
+        )} entry "${entry.title}" was verified${voteSummary}`,
       });
 
       const newLeader = await computeRoomLeader(ctx, entry.roomId);
@@ -377,17 +384,23 @@ export const reviewEntry = mutation({
       return null;
     }
 
-    // At least one peer called cap -> mark disputed & notify author
-    const combinedReason = disputes
+    // Majority called cap OR 50/50 tie -> mark disputed & notify author
+    const isTie = approvals.length === disputes.length;
+    const rawReasons = disputes
       .map((d) => d.disputeReason)
       .filter((r): r is string => Boolean(r))
       .join(" | ");
+    const finalReason = isTie
+      ? `Split vote (${approvals.length}-${disputes.length} tie) — re-submit with clearer proof${
+          rawReasons ? `: ${rawReasons}` : ""
+        }`
+      : rawReasons || trimmedReason || "Disputed by peer majority";
 
     await ctx.db.patch(entry._id, {
       status: "disputed",
       reviewedBy: reviewer._id,
       reviewedAt: Date.now(),
-      disputeReason: combinedReason || trimmedReason || "Disputed by peers",
+      disputeReason: finalReason,
       receiptStorageId: undefined,
       receiptPurgedAt: Date.now(),
     });
@@ -397,22 +410,20 @@ export const reviewEntry = mutation({
       actorId: reviewer._id,
       entryId: entry._id,
       type: "disputed",
-      message: `${reviewer.name} called cap on ${authorName}'s "${entry.title}": ${
-        combinedReason || trimmedReason || "Disputed"
-      }`,
+      message: `${authorName}'s "${entry.title}" was disputed (${approvals.length} approved, ${disputes.length} called cap): ${finalReason}`,
     });
 
     if (author?.email) {
       await ctx.scheduler.runAfter(0, internal.emails.sendDisputeEmail, {
         to: author.email,
         recipientName: author.name,
-        reviewerName: reviewer.name,
+        reviewerName: isTie ? "Arena peers (split vote)" : reviewer.name,
         entryTitle: entry.title,
         entryAmountFormatted: formatMinorForLog(
           entry.normalizedAmountMinor,
           room.baseCurrency
         ),
-        disputeReason: combinedReason || trimmedReason || "Disputed by peers",
+        disputeReason: finalReason,
         roomName: room.name,
         roomId: room._id,
       });

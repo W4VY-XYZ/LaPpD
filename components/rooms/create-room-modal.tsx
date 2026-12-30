@@ -16,19 +16,18 @@ interface CreateRoomModalProps {
   onClose: () => void;
 }
 
-function getDefaultSeasonDates() {
-  const year = new Date().getFullYear();
-  return {
-    start: `${year}-01-01`,
-    end: `${year}-12-31`,
-  };
+function getTodayIsoDate() {
+  const now = new Date();
+  const y = now.getFullYear();
+  const m = String(now.getMonth() + 1).padStart(2, "0");
+  const d = String(now.getDate()).padStart(2, "0");
+  return `${y}-${m}-${d}`;
 }
 
 export function CreateRoomModal({ open, onClose }: CreateRoomModalProps) {
   const router = useRouter();
   const createRoom = useMutation(api.rooms.createRoom);
   const { currencyCode: detectedCurrency } = useDetectedCurrency();
-  const defaults = getDefaultSeasonDates();
 
   const [name, setName] = useState("");
   const [baseCurrency, setBaseCurrency] =
@@ -37,8 +36,8 @@ export function CreateRoomModal({ open, onClose }: CreateRoomModalProps) {
   const [ratePerUsd, setRatePerUsd] = useState(() =>
     String(getCurrencyInfo(detectedCurrency).defaultRatePerUsd)
   );
-  const [startDate, setStartDate] = useState(defaults.start);
-  const [endDate, setEndDate] = useState(defaults.end);
+  const [startDate, setStartDate] = useState(() => getTodayIsoDate());
+  const [endDate, setEndDate] = useState("");
   const [maxMembers, setMaxMembers] = useState("5");
   const [isOpen, setIsOpen] = useState(false);
   const [submitting, setSubmitting] = useState(false);
@@ -230,6 +229,7 @@ export function CreateRoomModal({ open, onClose }: CreateRoomModalProps) {
                     id="end-date"
                     type="date"
                     required
+                    min={startDate || undefined}
                     value={endDate}
                     onChange={(e) => setEndDate(e.target.value)}
                     className="w-full h-10 rounded-xl border border-border bg-background px-3 text-xs font-mono tabular-nums text-foreground focus:outline-none focus:ring-2 focus:ring-primary/50 focus:border-primary transition-all"

@@ -18,6 +18,7 @@ import {
   Lock,
   Pencil,
   Plus,
+  Settings2,
   UserPlus,
   Users,
   X,
@@ -34,6 +35,7 @@ import { RaceChart } from "@/components/rooms/race-chart";
 import { EntriesLedger } from "@/components/rooms/entries-ledger";
 import { ActivityFeed } from "@/components/rooms/activity-feed";
 import { InviteModal } from "@/components/rooms/invite-modal";
+import { ManageRoomModal } from "@/components/rooms/manage-room-modal";
 import { formatSeasonWindow } from "@/lib/currency";
 
 function ArenaContent({ roomId }: { roomId: Id<"rooms"> }) {
@@ -42,6 +44,7 @@ function ArenaContent({ roomId }: { roomId: Id<"rooms"> }) {
 
   const [logOpen, setLogOpen] = useState(false);
   const [inviteOpen, setInviteOpen] = useState(false);
+  const [manageOpen, setManageOpen] = useState(false);
   const [selectedEntry, setSelectedEntry] = useState<EnrichedEntry | null>(
     null
   );
@@ -228,6 +231,17 @@ function ArenaContent({ roomId }: { roomId: Id<"rooms"> }) {
         </div>
 
         <div className="flex flex-wrap items-center gap-2.5">
+          {isOwner && (
+            <button
+              type="button"
+              onClick={() => setManageOpen(true)}
+              className="h-10 inline-flex items-center gap-2 rounded-xl border border-border bg-card hover:bg-secondary px-3.5 text-xs font-medium text-foreground transition-colors"
+            >
+              <Settings2 className="h-3.5 w-3.5 text-muted-foreground" />
+              <span>Manage</span>
+            </button>
+          )}
+
           <button
             type="button"
             onClick={() => setInviteOpen(true)}
@@ -326,6 +340,15 @@ function ArenaContent({ roomId }: { roomId: Id<"rooms"> }) {
         roomId={room._id}
         roomName={room.name}
         inviteCode={room.inviteCode}
+      />
+
+      <ManageRoomModal
+        open={manageOpen}
+        onClose={() => setManageOpen(false)}
+        roomId={room._id}
+        roomName={room.name}
+        members={members}
+        currentUserId={currentUserId}
       />
 
       <LogEarningsModal

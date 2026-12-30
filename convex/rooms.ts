@@ -944,3 +944,155 @@ export const ensureRoomReceiptKey = mutation({
     return key;
   },
 });
+
+export const kickMember = mutation({
+  args: {
+    roomId: v.id("rooms"),
+    targetUserId: v.id("users"),
+  },
+  returns: v.null(),
+  handler: async (ctx, args) => {
+    const owner = await getAuthenticatedUser(ctx);
+    const ownerMembership = await assertRoomMember(ctx, args.roomId, owner._id);
+
+    if (ownerMembership.role !== "owner") {
+      throw new Error("Only the room owner can remove members.");
+    }
+    if (args.targetUserId === owner._id) {
+      throw new Error("You cannot kick yourself. Transfer ownership or delete the room instead.");
+    }
+
+    const targetMembership = await ctx.db
+      .query("roomMembers")
+      .withIndex("by_room_and_user", (q) =>
+        q.eq("roomId", args.roomId).eq("userId", args.targetUserId)
+      )
+      .unique();
+
+    if (!targetMembership) {
+      throw new Error("That user is not a member of this arena.");
+    }
+
+    const targetUser = await ctx.db.get(args.targetUserId);
+    await ctx.db.delete(targetMembership._id);
+
+    // Clean up any invites for that user in this room
+    const invites = await ctx.db
+      .query("roomInvites")
+      .withIndex("by_room_and_invitee", (q) =>
+        q.eq("roomId", args.roomId).eq("inviteeId", args.targetUserId)
+      )
+      .collect();
+    await Promise.all(invites.map((inv) => ctx.db.delete(inv._id)));
+
+    await ctx.db.insert("activityLog", {
+      roomId: args.roomId,
+      actorId: owner._id,
+      type: "joined",
+      message: `${owner.name} removed ${targetUser?.name ?? "a player"} from the arena`,
+    });
+
+    return null;
+  },
+});
+
+export const transferOwnership = mutation({
+  args: {
+    roomId: v.id("rooms"),
+    newOwnerUserId: v.id("users"),
+  },
+  returns: v.null(),
+  handler: async (ctx, args) => {
+    const owner = await getAuthenticatedUser(ctx);
+    const ownerMembership = await assertRoomMember(ctx, args.roomId, owner._id);
+
+    if (ownerMembership.role !== "owner") {
+      throw new Error("Only the room owner can transfer ownership.");
+    }
+    if (args.newOwnerUserId === owner._id) {
+      throw new Error("You are already the owner of this arena.");
+    }
+
+    const targetMembership = await ctx.db
+      .query("roomMembers")
+      .withIndex("by_room_and_user", (q) =>
+        q.eq("roomId", args.roomId).eq("userId", args.newOwnerUserId)
+      )
+      .unique();
+
+    if (!targetMembership) {
+      throw new Error("Target user must be a member of this arena.");
+    }
+
+    const newOwner = await ctx.db.get(args.newOwnerUserId);
+
+    await Promise.all([
+      ctx.db.patch(ownerMembership._id, { role: "member" }),
+      ctx.db.patch(targetMembership._id, { role: "owner" }),
+      ctx.db.patch(args.roomId, { createdBy: args.newOwnerUserId }),
+    ]);
+
+    await ctx.db.insert("activityLog", {
+      roomId: args.roomId,
+      actorId: owner._id,
+      type: "joined",
+      message: `${owner.name} transferred arena ownership to ${newOwner?.name ?? "a member"}`,
+    });
+
+    return null;
+  },
+});
+
+export const deleteRoom = mutation({
+  args: {
+    roomId: v.id("rooms"),
+  },
+  returns: v.null(),
+  handler: async (ctx, args) => {
+    const owner = await getAuthenticatedUser(ctx);
+    const ownerMembership = await assertRoomMember(ctx, args.roomId, owner._id);
+
+    if (ownerMembership.role !== "owner") {
+      throw new Error("Only the room owner can delete this arena.");
+    }
+
+    const [entries, members, activity, invites] = await Promise.all([
+      ctx.db
+        .query("entries")
+        .withIndex("by_room", (q) => q.eq("roomId", args.roomId))
+        .collect(),
+      ctx.db
+        .query("roomMembers")
+        .withIndex("by_room", (q) => q.eq("roomId", args.roomId))
+        .collect(),
+      ctx.db
+        .query("activityLog")
+        .withIndex("by_room", (q) => q.eq("roomId", args.roomId))
+        .collect(),
+      ctx.db.query("roomInvites").collect(),
+    ]);
+
+    // Delete any remaining encrypted receipt blobs + entry reviews + entries
+    for (const entry of entries) {
+      if (entry.receiptStorageId) {
+        await ctx.storage.delete(entry.receiptStorageId);
+      }
+      const reviews = await ctx.db
+        .query("entryReviews")
+        .withIndex("by_entry", (q) => q.eq("entryId", entry._id))
+        .collect();
+      await Promise.all(reviews.map((r) => ctx.db.delete(r._id)));
+      await ctx.db.delete(entry._id);
+    }
+
+    const roomInvites = invites.filter((inv) => inv.roomId === args.roomId);
+    await Promise.all([
+      ...members.map((m) => ctx.db.delete(m._id)),
+      ...activity.map((a) => ctx.db.delete(a._id)),
+      ...roomInvites.map((inv) => ctx.db.delete(inv._id)),
+    ]);
+
+    await ctx.db.delete(args.roomId);
+    return null;
+  },
+});
