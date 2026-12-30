@@ -8,6 +8,7 @@ import {
   Copy,
   Link2,
   Loader2,
+  Mail,
   Send,
   UserPlus,
   X,
@@ -23,6 +24,13 @@ interface InviteModalProps {
   inviteCode: string;
 }
 
+function cleanErrorMessage(err: unknown, fallback: string): string {
+  if (!(err instanceof Error) || !err.message) return fallback;
+  const match = err.message.match(/Uncaught Error:\s*(.+?)(?:\s+at\s+|$)/);
+  if (match?.[1]) return match[1].trim();
+  return err.message;
+}
+
 export function InviteModal({
   open,
   onClose,
@@ -31,10 +39,13 @@ export function InviteModal({
   inviteCode,
 }: InviteModalProps) {
   const inviteByUsername = useMutation(api.rooms.inviteUserByUsername);
+  const inviteByEmail = useMutation(api.rooms.inviteByEmail);
 
   const [copiedCode, setCopiedCode] = useState(false);
   const [copiedLink, setCopiedLink] = useState(false);
+  const [mode, setMode] = useState<"username" | "email">("username");
   const [username, setUsername] = useState("");
+  const [email, setEmail] = useState("");
   const [sending, setSending] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [successMsg, setSuccessMsg] = useState<string | null>(null);
@@ -64,28 +75,50 @@ export function InviteModal({
     }
   };
 
-  const handleSendUsernameInvite = async (e: FormEvent) => {
+  const handleSubmitInvite = async (e: FormEvent) => {
     e.preventDefault();
     setError(null);
     setSuccessMsg(null);
 
-    const cleaned = username.trim().replace(/^@+/, "");
-    if (!cleaned) {
-      setError("Enter a LaPpD username.");
+    if (mode === "username") {
+      const cleaned = username.trim().replace(/^@+/, "");
+      if (!cleaned) {
+        setError("Enter a LaPpD username.");
+        return;
+      }
+
+      setSending(true);
+      try {
+        const result = await inviteByUsername({ roomId, username: cleaned });
+        setSuccessMsg(
+          `Invitation sent to ${result.inviteeName} (@${result.inviteeUsername}).`
+        );
+        setUsername("");
+      } catch (err) {
+        setError(cleanErrorMessage(err, "Could not send invitation."));
+      } finally {
+        setSending(false);
+      }
+      return;
+    }
+
+    const cleanedEmail = email.trim();
+    if (!cleanedEmail) {
+      setError("Enter an email address.");
       return;
     }
 
     setSending(true);
     try {
-      const result = await inviteByUsername({ roomId, username: cleaned });
+      const result = await inviteByEmail({ roomId, email: cleanedEmail });
       setSuccessMsg(
-        `Invitation sent to ${result.inviteeName} (@${result.inviteeUsername}).`
+        result.existingUser
+          ? `Invitation sent to ${result.email} (added to their dashboard and emailed).`
+          : `Email invitation sent to ${result.email}. They can create an account and join directly from the link.`
       );
-      setUsername("");
+      setEmail("");
     } catch (err) {
-      setError(
-        err instanceof Error ? err.message : "Could not send invitation."
-      );
+      setError(cleanErrorMessage(err, "Could not send email invitation."));
     } finally {
       setSending(false);
     }
@@ -116,8 +149,8 @@ export function InviteModal({
                   Invite to {roomName}
                 </h2>
                 <p className="text-xs text-muted-foreground mt-1">
-                  Share the invite code, copy the full URL, or invite a player
-                  directly by username.
+                  Copy the code or link, or invite directly by username or
+                  email.
                 </p>
               </div>
               <button
@@ -192,26 +225,74 @@ export function InviteModal({
               <div className="relative flex items-center py-1">
                 <div className="flex-1 border-t border-border" />
                 <span className="px-3 text-[10px] font-mono uppercase tracking-widest text-muted-foreground">
-                  Or invite by username
+                  Direct invite
                 </span>
                 <div className="flex-1 border-t border-border" />
               </div>
 
-              {/* Direct Username Invite */}
-              <form onSubmit={handleSendUsernameInvite} className="space-y-3">
+              {/* Mode Switcher: Username vs Email */}
+              <div className="grid grid-cols-2 rounded-xl border border-border bg-background p-1">
+                <button
+                  type="button"
+                  onClick={() => {
+                    setMode("username");
+                    setError(null);
+                    setSuccessMsg(null);
+                  }}
+                  className={`h-8 rounded-lg text-xs font-medium transition-colors ${
+                    mode === "username"
+                      ? "bg-[#6366F1] text-white"
+                      : "text-muted-foreground hover:text-foreground"
+                  }`}
+                >
+                  By @username
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setMode("email");
+                    setError(null);
+                    setSuccessMsg(null);
+                  }}
+                  className={`h-8 rounded-lg text-xs font-medium transition-colors ${
+                    mode === "email"
+                      ? "bg-[#6366F1] text-white"
+                      : "text-muted-foreground hover:text-foreground"
+                  }`}
+                >
+                  By Email
+                </button>
+              </div>
+
+              {/* Direct Invite Form */}
+              <form onSubmit={handleSubmitInvite} className="space-y-3">
                 <div className="flex items-center gap-2">
-                  <div className="relative flex-1">
-                    <span className="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 text-sm text-muted-foreground">
-                      @
-                    </span>
-                    <input
-                      type="text"
-                      value={username}
-                      onChange={(e) => setUsername(e.target.value)}
-                      placeholder="johndoe"
-                      className="w-full h-10 rounded-xl border border-border bg-background pl-8 pr-3.5 text-sm text-foreground placeholder:text-muted-foreground/50 focus:outline-none focus:ring-2 focus:ring-primary/50 focus:border-primary transition-all"
-                    />
-                  </div>
+                  {mode === "username" ? (
+                    <div className="relative flex-1">
+                      <span className="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 text-sm text-muted-foreground">
+                        @
+                      </span>
+                      <input
+                        type="text"
+                        value={username}
+                        onChange={(e) => setUsername(e.target.value)}
+                        placeholder="johndoe"
+                        className="w-full h-10 rounded-xl border border-border bg-background pl-8 pr-3.5 text-sm text-foreground placeholder:text-muted-foreground/50 focus:outline-none focus:ring-2 focus:ring-primary/50 focus:border-primary transition-all"
+                      />
+                    </div>
+                  ) : (
+                    <div className="relative flex-1">
+                      <Mail className="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 h-3.5 w-3.5 text-muted-foreground" />
+                      <input
+                        type="email"
+                        value={email}
+                        onChange={(e) => setEmail(e.target.value)}
+                        placeholder="johndoe@domain.com"
+                        className="w-full h-10 rounded-xl border border-border bg-background pl-9 pr-3.5 text-sm text-foreground placeholder:text-muted-foreground/50 focus:outline-none focus:ring-2 focus:ring-primary/50 focus:border-primary transition-all"
+                      />
+                    </div>
+                  )}
+
                   <button
                     type="submit"
                     disabled={sending}
@@ -222,7 +303,7 @@ export function InviteModal({
                     ) : (
                       <>
                         <Send className="h-3.5 w-3.5" />
-                        <span>Invite</span>
+                        <span>Send</span>
                       </>
                     )}
                   </button>
@@ -235,8 +316,8 @@ export function InviteModal({
                 )}
 
                 {successMsg && (
-                  <p className="flex items-center gap-2 rounded-lg border border-[#10B981]/30 bg-[#10B981]/10 px-3 py-2 text-xs text-[#10B981]">
-                    <UserPlus className="h-3.5 w-3.5 shrink-0" />
+                  <p className="flex items-start gap-2 rounded-lg border border-[#10B981]/30 bg-[#10B981]/10 px-3 py-2 text-xs text-[#10B981]">
+                    <UserPlus className="h-3.5 w-3.5 shrink-0 mt-0.5" />
                     <span>{successMsg}</span>
                   </p>
                 )}

@@ -161,3 +161,69 @@ export const sendDisputeEmail = internalMutation({
     return null;
   },
 });
+
+export const sendRoomInviteEmail = internalMutation({
+  args: {
+    to: v.string(),
+    inviterName: v.string(),
+    roomName: v.string(),
+    inviteCode: v.string(),
+    baseCurrency: v.string(),
+  },
+  returns: v.null(),
+  handler: async (ctx, args) => {
+    if (!args.to) return null;
+
+    const joinUrl = `${getAppBaseUrl()}/join/${encodeURIComponent(args.inviteCode)}`;
+    const subject = `${args.inviterName} invited you to "${args.roomName}" on LaPpD`;
+    const text = [
+      `Hey,`,
+      "",
+      `${args.inviterName} invited you to join the "${args.roomName}" (${args.baseCurrency}) side-hustle arena on LaPpD.`,
+      "",
+      `Create your account or sign in to accept the invitation: ${joinUrl}`,
+      `Invite code: ${args.inviteCode}`,
+    ].join("\n");
+
+    const html = `
+      <div style="background:#09090B;color:#F4F4F5;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,sans-serif;padding:32px 20px;">
+        <div style="max-width:520px;margin:0 auto;background:#111114;border:1px solid #27272A;border-radius:16px;padding:28px;">
+          <div style="margin:0 0 18px;display:flex;align-items:center;">
+            <img src="${escapeHtml(getLogoUrl())}" width="28" height="28" alt="LaPpD" style="display:inline-block;border-radius:7px;vertical-align:middle;margin-right:10px;" />
+            <span style="font-size:13px;font-weight:600;letter-spacing:0.12em;color:#F4F4F5;vertical-align:middle;">LaPpD</span>
+          </div>
+          <p style="margin:0 0 12px;font-size:11px;letter-spacing:0.18em;text-transform:uppercase;color:#6366F1;font-family:monospace;">ARENA INVITATION</p>
+          <h1 style="margin:0 0 14px;font-size:20px;font-weight:600;color:#F4F4F5;">You have been invited to compete</h1>
+          <p style="margin:0 0 18px;font-size:14px;line-height:1.6;color:#A1A1AA;">
+            <strong style="color:#F4F4F5;">${escapeHtml(args.inviterName)}</strong> invited you to join
+            <strong style="color:#F4F4F5;">${escapeHtml(args.roomName)}</strong>
+            (<span style="font-family:monospace;color:#F4F4F5;">${escapeHtml(args.baseCurrency)}</span>) on LaPpD.
+            Log verified side-hustle receipts and track live standings head-to-head.
+          </p>
+          <div style="background:#09090B;border:1px solid #27272A;border-radius:10px;padding:12px 14px;margin-bottom:20px;">
+            <p style="margin:0 0 4px;font-size:11px;text-transform:uppercase;letter-spacing:0.08em;color:#A1A1AA;">Invite Code</p>
+            <p style="margin:0;font-size:15px;font-family:monospace;letter-spacing:0.18em;color:#F4F4F5;">${escapeHtml(args.inviteCode)}</p>
+          </div>
+          <a href="${escapeHtml(joinUrl)}" style="display:inline-block;background:#6366F1;color:#FFFFFF;text-decoration:none;font-size:13px;font-weight:500;padding:11px 18px;border-radius:10px;">
+            Accept Invitation
+          </a>
+        </div>
+      </div>
+    `;
+
+    try {
+      await resend.sendEmail(ctx, {
+        from: getFromAddress(),
+        replyTo: REPLY_TO_ADDRESS,
+        to: args.to,
+        subject,
+        html,
+        text,
+      });
+    } catch (err) {
+      console.error("Failed to enqueue room invite email:", err);
+    }
+
+    return null;
+  },
+});

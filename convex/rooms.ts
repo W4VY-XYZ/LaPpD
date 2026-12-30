@@ -1,4 +1,5 @@
 import { v } from "convex/values";
+import { internal } from "./_generated/api";
 import type { Id } from "./_generated/dataModel";
 import { mutation, query } from "./_generated/server";
 import { assertRoomMember, getAuthenticatedUser } from "./lib/auth";
@@ -754,7 +755,9 @@ export const inviteUserByUsername = mutation({
     }
 
     if (!target) {
-      throw new Error(`No LaPpD user found with username @${rawHandle}.`);
+      throw new Error(
+        `No user with username @${rawHandle} exists on LaPpD. Please recheck the username and try again.`
+      );
     }
 
     if (target._id === inviter._id) {
@@ -792,6 +795,91 @@ export const inviteUserByUsername = mutation({
     return {
       inviteeName: target.name,
       inviteeUsername: target.username ?? rawHandle,
+    };
+  },
+});
+
+export const inviteByEmail = mutation({
+  args: {
+    roomId: v.id("rooms"),
+    email: v.string(),
+  },
+  returns: v.object({
+    email: v.string(),
+    existingUser: v.boolean(),
+  }),
+  handler: async (ctx, args) => {
+    const inviter = await getAuthenticatedUser(ctx);
+    await assertRoomMember(ctx, args.roomId, inviter._id);
+
+    const room = await ctx.db.get(args.roomId);
+    if (!room) {
+      throw new Error("Arena not found.");
+    }
+
+    const normalizedEmail = args.email.trim().toLowerCase();
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(normalizedEmail)) {
+      throw new Error("Please enter a valid email address.");
+    }
+
+    if (inviter.email && inviter.email.toLowerCase() === normalizedEmail) {
+      throw new Error("You are already in this arena.");
+    }
+
+    const members = await ctx.db
+      .query("roomMembers")
+      .withIndex("by_room", (q) => q.eq("roomId", room._id))
+      .collect();
+    const capacity = room.maxMembers ?? DEFAULT_MAX_MEMBERS;
+    if (members.length >= capacity) {
+      throw new Error(`This arena is already full (${capacity} players max).`);
+    }
+
+    // Check if an existing user already has this email
+    const allUsers = await ctx.db.query("users").collect();
+    const existingTarget = allUsers.find(
+      (u) => u.email.trim().toLowerCase() === normalizedEmail
+    );
+
+    if (existingTarget) {
+      const alreadyMember = await ctx.db
+        .query("roomMembers")
+        .withIndex("by_room_and_user", (q) =>
+          q.eq("roomId", room._id).eq("userId", existingTarget._id)
+        )
+        .unique();
+      if (alreadyMember) {
+        throw new Error(`${normalizedEmail} is already in this arena.`);
+      }
+
+      const existingInvites = await ctx.db
+        .query("roomInvites")
+        .withIndex("by_room_and_invitee", (q) =>
+          q.eq("roomId", room._id).eq("inviteeId", existingTarget._id)
+        )
+        .collect();
+
+      if (!existingInvites.some((inv) => inv.status === "pending")) {
+        await ctx.db.insert("roomInvites", {
+          roomId: room._id,
+          inviterId: inviter._id,
+          inviteeId: existingTarget._id,
+          status: "pending",
+        });
+      }
+    }
+
+    await ctx.scheduler.runAfter(0, internal.emails.sendRoomInviteEmail, {
+      to: normalizedEmail,
+      inviterName: inviter.name,
+      roomName: room.name,
+      inviteCode: room.inviteCode,
+      baseCurrency: room.baseCurrency,
+    });
+
+    return {
+      email: normalizedEmail,
+      existingUser: Boolean(existingTarget),
     };
   },
 });
