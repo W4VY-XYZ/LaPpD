@@ -60,7 +60,7 @@ export function PwaControls() {
 
   const {
     isInstalled,
-    isIos,
+    browserKind,
     guideOpen,
     setGuideOpen,
     triggerInstall,
@@ -210,7 +210,7 @@ export function PwaControls() {
 
       <InstallGuideModal
         open={guideOpen}
-        isIos={isIos}
+        browserKind={browserKind}
         onClose={() => setGuideOpen(false)}
       />
 

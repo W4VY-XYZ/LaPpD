@@ -2,25 +2,26 @@
 
 import { useEffect, useState } from "react";
 import { AnimatePresence, motion } from "motion/react";
-import {
-  Download,
-  MoreVertical,
-  PlusSquare,
-  Share,
-  Smartphone,
-  X,
-} from "lucide-react";
+import { MoreVertical, Share, Smartphone, X } from "lucide-react";
 
 interface BeforeInstallPromptEvent extends Event {
   prompt: () => Promise<void>;
   userChoice: Promise<{ outcome: "accepted" | "dismissed"; platform: string }>;
 }
 
+declare global {
+  interface Window {
+    __lappdInstallPrompt?: BeforeInstallPromptEvent | null;
+  }
+}
+
+export type BrowserInstallKind = "ios-safari" | "ios-chrome" | "android-chrome" | "other";
+
 export function usePwaInstall() {
   const [deferredPrompt, setDeferredPrompt] =
     useState<BeforeInstallPromptEvent | null>(null);
-  const [isInstalled, setIsInstalled] = useState(true); // default true to avoid hydration flash
-  const [isIos, setIsIos] = useState(false);
+  const [isInstalled, setIsInstalled] = useState(true);
+  const [browserKind, setBrowserKind] = useState<BrowserInstallKind>("other");
   const [guideOpen, setGuideOpen] = useState(false);
 
   useEffect(() => {
@@ -33,25 +34,51 @@ export function usePwaInstall() {
     setIsInstalled(standalone);
 
     const ua = window.navigator.userAgent;
-    const iosDevice =
+    const isIosDevice =
       /iPad|iPhone|iPod/.test(ua) ||
       (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
-    setIsIos(iosDevice);
+    const isCriOS = /CriOS/i.test(ua);
+    const isAndroid = /Android/i.test(ua);
+
+    if (isIosDevice) {
+      setBrowserKind(isCriOS ? "ios-chrome" : "ios-safari");
+    } else if (isAndroid) {
+      setBrowserKind("android-chrome");
+    } else {
+      setBrowserKind("other");
+    }
+
+    // Pick up any early beforeinstallprompt captured before React mounted
+    if (window.__lappdInstallPrompt) {
+      setDeferredPrompt(window.__lappdInstallPrompt);
+    }
+
+    const syncEarlyPrompt = () => {
+      if (window.__lappdInstallPrompt) {
+        setDeferredPrompt(window.__lappdInstallPrompt);
+      }
+    };
 
     const handleBeforeInstallPrompt = (e: Event) => {
       e.preventDefault();
-      setDeferredPrompt(e as BeforeInstallPromptEvent);
+      const promptEvent = e as BeforeInstallPromptEvent;
+      window.__lappdInstallPrompt = promptEvent;
+      setDeferredPrompt(promptEvent);
     };
+
     const handleAppInstalled = () => {
+      window.__lappdInstallPrompt = null;
       setIsInstalled(true);
       setDeferredPrompt(null);
       setGuideOpen(false);
     };
 
+    window.addEventListener("lappd-install-ready", syncEarlyPrompt);
     window.addEventListener("beforeinstallprompt", handleBeforeInstallPrompt);
     window.addEventListener("appinstalled", handleAppInstalled);
 
     return () => {
+      window.removeEventListener("lappd-install-ready", syncEarlyPrompt);
       window.removeEventListener(
         "beforeinstallprompt",
         handleBeforeInstallPrompt
@@ -61,17 +88,19 @@ export function usePwaInstall() {
   }, []);
 
   const triggerInstall = async () => {
-    if (deferredPrompt) {
+    const promptToUse = deferredPrompt || window.__lappdInstallPrompt;
+    if (promptToUse) {
       try {
-        await deferredPrompt.prompt();
-        const { outcome } = await deferredPrompt.userChoice;
+        await promptToUse.prompt();
+        const { outcome } = await promptToUse.userChoice;
         if (outcome === "accepted") {
+          window.__lappdInstallPrompt = null;
           setIsInstalled(true);
           setDeferredPrompt(null);
         }
         return;
       } catch {
-        // fallback to manual guide
+        // fall through to manual guide
       }
     }
     setGuideOpen(true);
@@ -79,7 +108,8 @@ export function usePwaInstall() {
 
   return {
     isInstalled,
-    isIos,
+    browserKind,
+    isIos: browserKind === "ios-safari" || browserKind === "ios-chrome",
     hasNativePrompt: Boolean(deferredPrompt),
     guideOpen,
     setGuideOpen,
@@ -89,13 +119,16 @@ export function usePwaInstall() {
 
 export function InstallGuideModal({
   open,
-  isIos,
+  browserKind,
   onClose,
 }: {
   open: boolean;
-  isIos: boolean;
+  browserKind: BrowserInstallKind;
   onClose: () => void;
 }) {
+  const isIosSafari = browserKind === "ios-safari";
+  const isIosChrome = browserKind === "ios-chrome";
+
   return (
     <AnimatePresence>
       {open && (
@@ -122,10 +155,10 @@ export function InstallGuideModal({
                 </div>
                 <div>
                   <h2 className="text-base font-semibold tracking-tight text-foreground">
-                    Install LaPpD
+                    Add LaPpD to Home Screen
                   </h2>
                   <p className="text-[11px] text-muted-foreground">
-                    Add to your home screen for instant access &amp; push alerts
+                    Full-screen app experience &amp; instant push alerts
                   </p>
                 </div>
               </div>
@@ -139,7 +172,7 @@ export function InstallGuideModal({
               </button>
             </div>
 
-            {isIos ? (
+            {isIosSafari || isIosChrome ? (
               <ol className="space-y-3 text-xs text-muted-foreground">
                 <li className="flex items-start gap-3 rounded-xl border border-border bg-background p-3">
                   <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-lg bg-[#6366F1]/15 font-mono text-[11px] font-semibold text-[#6366F1]">
@@ -150,7 +183,10 @@ export function InstallGuideModal({
                     <span className="inline-flex items-center gap-1 font-medium text-foreground">
                       <Share className="h-3.5 w-3.5 text-[#6366F1]" /> Share
                     </span>{" "}
-                    button at the bottom of Safari.
+                    button{" "}
+                    {isIosChrome
+                      ? "in the top-right address bar of Chrome."
+                      : "in Safari's bottom toolbar."}
                   </div>
                 </li>
                 <li className="flex items-start gap-3 rounded-xl border border-border bg-background p-3">
@@ -158,10 +194,9 @@ export function InstallGuideModal({
                     2
                   </span>
                   <div className="leading-relaxed">
-                    Scroll down and tap{" "}
-                    <span className="inline-flex items-center gap-1 font-medium text-foreground">
-                      <PlusSquare className="h-3.5 w-3.5 text-[#10B981]" /> Add
-                      to Home Screen
+                    Scroll the share sheet and tap{" "}
+                    <span className="font-medium text-foreground">
+                      Add to Home Screen
                     </span>
                     .
                   </div>
@@ -172,7 +207,7 @@ export function InstallGuideModal({
                   </span>
                   <div className="leading-relaxed">
                     Tap <span className="font-medium text-foreground">Add</span>{" "}
-                    in the top-right corner, then open LaPpD from your home
+                    in the top-right corner, then launch LaPpD from your home
                     screen.
                   </div>
                 </li>
@@ -184,7 +219,7 @@ export function InstallGuideModal({
                     1
                   </span>
                   <div className="leading-relaxed">
-                    Open your browser menu{" "}
+                    Tap Chrome&apos;s menu{" "}
                     <span className="inline-flex items-center gap-0.5 font-medium text-foreground">
                       <MoreVertical className="h-3.5 w-3.5" /> (top right)
                     </span>
@@ -197,15 +232,14 @@ export function InstallGuideModal({
                   </span>
                   <div className="leading-relaxed">
                     Tap{" "}
-                    <span className="inline-flex items-center gap-1 font-medium text-foreground">
-                      <Download className="h-3.5 w-3.5 text-[#6366F1]" />{" "}
-                      Install app
+                    <span className="font-medium text-foreground">
+                      Add to Home screen
                     </span>{" "}
                     or{" "}
                     <span className="font-medium text-foreground">
-                      Add to Home Screen
+                      Install app
                     </span>
-                    .
+                    , then confirm.
                   </div>
                 </li>
               </ol>

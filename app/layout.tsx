@@ -70,6 +70,11 @@ export const metadata: Metadata = {
 };
 
 export const viewport: Viewport = {
+  width: "device-width",
+  initialScale: 1,
+  maximumScale: 1,
+  userScalable: false,
+  viewportFit: "cover",
   themeColor: [
     { media: "(prefers-color-scheme: light)", color: "#FAF8F5" },
     { media: "(prefers-color-scheme: dark)", color: "#09090B" },
@@ -90,6 +95,11 @@ const themeInitScript = `
       document.documentElement.style.colorScheme = 'light';
     }
   } catch (e) {}
+  window.addEventListener('beforeinstallprompt', function(e) {
+    e.preventDefault();
+    window.__lappdInstallPrompt = e;
+    window.dispatchEvent(new Event('lappd-install-ready'));
+  });
 })();
 `;
 
