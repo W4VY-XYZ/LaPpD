@@ -117,7 +117,10 @@ export function AuthShell({
       {/* Right Auth Form Column */}
       <div className="lg:col-span-7 flex flex-col min-h-screen">
         {/* Top bar */}
-        <header className="flex h-16 items-center justify-between px-5 sm:px-8 border-b border-border/60 lg:border-b-0">
+        <header
+          style={{ paddingTop: "env(safe-area-inset-top)" }}
+          className="flex min-h-16 items-center justify-between px-5 sm:px-8 border-b border-border/60 lg:border-b-0"
+        >
           <div className="flex items-center gap-4">
             <Link href="/" className="lg:hidden inline-flex items-center">
               <LappdLogo size={26} />

@@ -125,7 +125,10 @@ export function AppHeader({ rightSlot }: AppHeaderProps) {
   ];
 
   return (
-    <header className="sticky top-0 z-30 border-b border-border/80 bg-background/80 backdrop-blur-md">
+    <header
+      style={{ paddingTop: "env(safe-area-inset-top)" }}
+      className="sticky top-0 z-30 border-b border-border/80 bg-background/80 backdrop-blur-md"
+    >
       <div className="mx-auto flex h-16 max-w-6xl items-center justify-between gap-2 px-4 sm:px-6">
         <div className="flex items-center gap-4 sm:gap-6 min-w-0">
           <Link

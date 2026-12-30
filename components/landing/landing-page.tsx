@@ -277,7 +277,10 @@ export function LandingPage() {
       </div>
 
       {/* Navigation */}
-      <header className="relative z-10 mx-auto flex h-20 w-full max-w-6xl items-center justify-between px-4 sm:px-6">
+      <header
+        style={{ paddingTop: "env(safe-area-inset-top)" }}
+        className="relative z-10 mx-auto flex min-h-20 w-full max-w-6xl items-center justify-between px-4 sm:px-6"
+      >
         <Link href="/" className="inline-flex items-center">
           <LappdLogo size={32} />
         </Link>

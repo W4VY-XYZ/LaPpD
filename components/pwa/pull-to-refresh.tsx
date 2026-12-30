@@ -115,13 +115,14 @@ export function PullToRefresh() {
     <div
       aria-live="polite"
       style={{
+        top: "env(safe-area-inset-top)",
         transform: `translate(-50%, ${Math.max(12, pullDistance - 12)}px)`,
         transition:
           pullingRef.current && !refreshing
             ? "none"
             : "transform 180ms ease-out",
       }}
-      className="fixed left-1/2 top-0 z-50 pointer-events-none"
+      className="fixed left-1/2 z-50 pointer-events-none"
     >
       <div className="inline-flex items-center gap-2 rounded-full border border-border bg-card/95 backdrop-blur-md px-3.5 py-1.5 shadow-xl text-xs font-medium text-foreground">
         {refreshing ? (
