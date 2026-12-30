@@ -39,6 +39,7 @@ export function CreateRoomModal({ open, onClose }: CreateRoomModalProps) {
   const [startDate, setStartDate] = useState(defaults.start);
   const [endDate, setEndDate] = useState(defaults.end);
   const [maxMembers, setMaxMembers] = useState("5");
+  const [isOpen, setIsOpen] = useState(false);
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -82,6 +83,7 @@ export function CreateRoomModal({ open, onClose }: CreateRoomModalProps) {
         startsAt,
         endsAt,
         maxMembers: Number.isInteger(parsedMax) ? parsedMax : 5,
+        isOpen,
       });
       onClose();
       router.push(`/room/${roomId}`);
@@ -252,6 +254,24 @@ export function CreateRoomModal({ open, onClose }: CreateRoomModalProps) {
                   <option value="5">5 players (Default squad)</option>
                 </select>
               </div>
+
+              <label className="flex items-start justify-between gap-3 rounded-xl border border-border bg-background px-3.5 py-3 cursor-pointer select-none">
+                <div className="space-y-0.5">
+                  <span className="block text-xs font-medium text-foreground">
+                    List on Open Arenas
+                  </span>
+                  <span className="block text-[11px] leading-relaxed text-muted-foreground">
+                    Allow other players to discover and join this room from Open
+                    Arenas until all spots are filled.
+                  </span>
+                </div>
+                <input
+                  type="checkbox"
+                  checked={isOpen}
+                  onChange={(e) => setIsOpen(e.target.checked)}
+                  className="mt-1 h-4 w-4 rounded border-border accent-[#6366F1] shrink-0"
+                />
+              </label>
 
               {error && (
                 <p className="rounded-lg border border-[#F43F5E]/30 bg-[#F43F5E]/10 px-3 py-2 text-xs text-[#F43F5E]">

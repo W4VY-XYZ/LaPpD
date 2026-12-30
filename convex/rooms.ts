@@ -24,6 +24,7 @@ export const createRoom = mutation({
     startsAt: v.number(),
     endsAt: v.number(),
     maxMembers: v.optional(v.number()),
+    isOpen: v.optional(v.boolean()),
   },
   returns: v.id("rooms"),
   handler: async (ctx, args) => {
@@ -75,6 +76,7 @@ export const createRoom = mutation({
       endsAt: args.endsAt,
       createdBy: user._id,
       maxMembers,
+      isOpen: args.isOpen ?? false,
     });
 
     await ctx.db.insert("roomMembers", {
@@ -540,6 +542,7 @@ export const getRoomDashboard = query({
         startsAt: room.startsAt,
         endsAt: room.endsAt,
         maxMembers: room.maxMembers ?? DEFAULT_MAX_MEMBERS,
+        isOpen: room.isOpen ?? false,
       },
       members,
       pendingQueue,
@@ -547,5 +550,328 @@ export const getRoomDashboard = query({
       chartSeries,
       activity,
     };
+  },
+});
+
+export const listOpenRooms = query({
+  args: {},
+  handler: async (ctx) => {
+    const identity = await ctx.auth.getUserIdentity();
+    if (!identity) {
+      throw new Error("Unauthenticated");
+    }
+
+    const user = await ctx.db
+      .query("users")
+      .withIndex("by_clerk_id", (q) => q.eq("clerkId", identity.subject))
+      .unique();
+
+    const allRooms = await ctx.db.query("rooms").order("desc").collect();
+    const openCandidates = allRooms.filter((r) => r.isOpen === true);
+
+    const enriched = await Promise.all(
+      openCandidates.map(async (room) => {
+        const members = await ctx.db
+          .query("roomMembers")
+          .withIndex("by_room", (q) => q.eq("roomId", room._id))
+          .collect();
+
+        const capacity = room.maxMembers ?? DEFAULT_MAX_MEMBERS;
+        // Automatically unlist once filled
+        if (members.length >= capacity) {
+          return null;
+        }
+
+        const owner = await ctx.db.get(room.createdBy);
+        const isMember = user
+          ? members.some((m) => m.userId === user._id)
+          : false;
+
+        return {
+          _id: room._id,
+          name: room.name,
+          baseCurrency: room.baseCurrency,
+          usdToNgnRate: room.usdToNgnRate,
+          startsAt: room.startsAt,
+          endsAt: room.endsAt,
+          memberCount: members.length,
+          maxMembers: capacity,
+          ownerName: owner?.name ?? "Host",
+          ownerUsername: owner?.username,
+          isMember,
+        };
+      })
+    );
+
+    return enriched.filter(
+      (item): item is NonNullable<typeof item> => item !== null
+    );
+  },
+});
+
+export const joinOpenRoom = mutation({
+  args: {
+    roomId: v.id("rooms"),
+  },
+  returns: v.id("rooms"),
+  handler: async (ctx, args) => {
+    const user = await getAuthenticatedUser(ctx);
+    const room = await ctx.db.get(args.roomId);
+    if (!room) {
+      throw new Error("Arena not found.");
+    }
+    if (!room.isOpen) {
+      throw new Error("This arena is invite-only.");
+    }
+
+    const existingMembership = await ctx.db
+      .query("roomMembers")
+      .withIndex("by_room_and_user", (q) =>
+        q.eq("roomId", room._id).eq("userId", user._id)
+      )
+      .unique();
+
+    if (existingMembership) {
+      return room._id;
+    }
+
+    const members = await ctx.db
+      .query("roomMembers")
+      .withIndex("by_room", (q) => q.eq("roomId", room._id))
+      .collect();
+
+    const capacity = room.maxMembers ?? DEFAULT_MAX_MEMBERS;
+    if (members.length >= capacity) {
+      throw new Error(`This arena is now full (${capacity} players max).`);
+    }
+
+    await ctx.db.insert("roomMembers", {
+      roomId: room._id,
+      userId: user._id,
+      role: "member",
+      joinedAt: Date.now(),
+    });
+
+    await ctx.db.insert("activityLog", {
+      roomId: room._id,
+      actorId: user._id,
+      type: "joined",
+      message: `${user.name} joined from Open Arenas`,
+    });
+
+    return room._id;
+  },
+});
+
+export const inviteUserByUsername = mutation({
+  args: {
+    roomId: v.id("rooms"),
+    username: v.string(),
+  },
+  returns: v.object({
+    inviteeName: v.string(),
+    inviteeUsername: v.string(),
+  }),
+  handler: async (ctx, args) => {
+    const inviter = await getAuthenticatedUser(ctx);
+    await assertRoomMember(ctx, args.roomId, inviter._id);
+
+    const room = await ctx.db.get(args.roomId);
+    if (!room) {
+      throw new Error("Arena not found.");
+    }
+
+    const rawHandle = args.username.trim().replace(/^@+/, "");
+    if (!rawHandle) {
+      throw new Error("Enter a username to invite.");
+    }
+
+    const members = await ctx.db
+      .query("roomMembers")
+      .withIndex("by_room", (q) => q.eq("roomId", room._id))
+      .collect();
+    const capacity = room.maxMembers ?? DEFAULT_MAX_MEMBERS;
+    if (members.length >= capacity) {
+      throw new Error(`This arena is already full (${capacity} players max).`);
+    }
+
+    // Try exact index match first, then case-insensitive fallback
+    let target = await ctx.db
+      .query("users")
+      .withIndex("by_username", (q) => q.eq("username", rawHandle))
+      .unique();
+
+    if (!target) {
+      const lower = rawHandle.toLowerCase();
+      const allUsers = await ctx.db.query("users").collect();
+      target =
+        allUsers.find((u) => u.username?.toLowerCase() === lower) ?? null;
+    }
+
+    if (!target) {
+      throw new Error(`No LaPpD user found with username @${rawHandle}.`);
+    }
+
+    if (target._id === inviter._id) {
+      throw new Error("You are already in this arena.");
+    }
+
+    const alreadyMember = await ctx.db
+      .query("roomMembers")
+      .withIndex("by_room_and_user", (q) =>
+        q.eq("roomId", room._id).eq("userId", target._id)
+      )
+      .unique();
+    if (alreadyMember) {
+      throw new Error(`@${target.username ?? rawHandle} is already in this arena.`);
+    }
+
+    const existingInvites = await ctx.db
+      .query("roomInvites")
+      .withIndex("by_room_and_invitee", (q) =>
+        q.eq("roomId", room._id).eq("inviteeId", target._id)
+      )
+      .collect();
+
+    if (existingInvites.some((inv) => inv.status === "pending")) {
+      throw new Error(`An invitation is already pending for @${target.username ?? rawHandle}.`);
+    }
+
+    await ctx.db.insert("roomInvites", {
+      roomId: room._id,
+      inviterId: inviter._id,
+      inviteeId: target._id,
+      status: "pending",
+    });
+
+    return {
+      inviteeName: target.name,
+      inviteeUsername: target.username ?? rawHandle,
+    };
+  },
+});
+
+export const listMyInvites = query({
+  args: {},
+  handler: async (ctx) => {
+    const identity = await ctx.auth.getUserIdentity();
+    if (!identity) {
+      throw new Error("Unauthenticated");
+    }
+
+    const user = await ctx.db
+      .query("users")
+      .withIndex("by_clerk_id", (q) => q.eq("clerkId", identity.subject))
+      .unique();
+
+    if (!user) return [];
+
+    const pendingInvites = await ctx.db
+      .query("roomInvites")
+      .withIndex("by_invitee_and_status", (q) =>
+        q.eq("inviteeId", user._id).eq("status", "pending")
+      )
+      .order("desc")
+      .collect();
+
+    const enriched = await Promise.all(
+      pendingInvites.map(async (invite) => {
+        const [room, inviter, members] = await Promise.all([
+          ctx.db.get(invite.roomId),
+          ctx.db.get(invite.inviterId),
+          ctx.db
+            .query("roomMembers")
+            .withIndex("by_room", (q) => q.eq("roomId", invite.roomId))
+            .collect(),
+        ]);
+
+        if (!room) return null;
+
+        return {
+          _id: invite._id,
+          _creationTime: invite._creationTime,
+          roomId: room._id,
+          roomName: room.name,
+          baseCurrency: room.baseCurrency,
+          startsAt: room.startsAt,
+          endsAt: room.endsAt,
+          memberCount: members.length,
+          maxMembers: room.maxMembers ?? DEFAULT_MAX_MEMBERS,
+          inviterName: inviter?.name ?? "A player",
+          inviterUsername: inviter?.username,
+        };
+      })
+    );
+
+    return enriched.filter(
+      (item): item is NonNullable<typeof item> => item !== null
+    );
+  },
+});
+
+export const respondToInvite = mutation({
+  args: {
+    inviteId: v.id("roomInvites"),
+    action: v.union(v.literal("accept"), v.literal("decline")),
+  },
+  returns: v.union(v.id("rooms"), v.null()),
+  handler: async (ctx, args) => {
+    const user = await getAuthenticatedUser(ctx);
+    const invite = await ctx.db.get(args.inviteId);
+    if (!invite) {
+      throw new Error("Invitation not found.");
+    }
+    if (invite.inviteeId !== user._id) {
+      throw new Error("Forbidden");
+    }
+    if (invite.status !== "pending") {
+      return args.action === "accept" ? invite.roomId : null;
+    }
+
+    if (args.action === "decline") {
+      await ctx.db.patch(invite._id, { status: "declined" });
+      return null;
+    }
+
+    const room = await ctx.db.get(invite.roomId);
+    if (!room) {
+      await ctx.db.patch(invite._id, { status: "declined" });
+      throw new Error("This arena no longer exists.");
+    }
+
+    const existingMembership = await ctx.db
+      .query("roomMembers")
+      .withIndex("by_room_and_user", (q) =>
+        q.eq("roomId", room._id).eq("userId", user._id)
+      )
+      .unique();
+
+    if (!existingMembership) {
+      const members = await ctx.db
+        .query("roomMembers")
+        .withIndex("by_room", (q) => q.eq("roomId", room._id))
+        .collect();
+      const capacity = room.maxMembers ?? DEFAULT_MAX_MEMBERS;
+      if (members.length >= capacity) {
+        throw new Error(`This arena is already full (${capacity} players max).`);
+      }
+
+      await ctx.db.insert("roomMembers", {
+        roomId: room._id,
+        userId: user._id,
+        role: "member",
+        joinedAt: Date.now(),
+      });
+
+      await ctx.db.insert("activityLog", {
+        roomId: room._id,
+        actorId: user._id,
+        type: "joined",
+        message: `${user.name} accepted an invitation and entered the arena`,
+      });
+    }
+
+    await ctx.db.patch(invite._id, { status: "accepted" });
+    return room._id;
   },
 });

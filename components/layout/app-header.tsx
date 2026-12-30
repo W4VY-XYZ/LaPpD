@@ -2,9 +2,10 @@
 
 import { useState, useRef, useEffect } from "react";
 import Link from "next/link";
+import { usePathname } from "next/navigation";
 import { useClerk, useUser } from "@clerk/nextjs";
 import { AnimatePresence, motion } from "motion/react";
-import { ChevronDown, LayoutGrid, LogOut } from "lucide-react";
+import { ChevronDown, Compass, LayoutGrid, LogOut } from "lucide-react";
 import { LappdLogo } from "@/components/brand/lappd-logo";
 import { ThemeToggle } from "@/components/theme/theme-toggle";
 
@@ -13,6 +14,7 @@ interface AppHeaderProps {
 }
 
 export function AppHeader({ rightSlot }: AppHeaderProps) {
+  const pathname = usePathname();
   const { user } = useUser();
   const { signOut } = useClerk();
   const [menuOpen, setMenuOpen] = useState(false);
@@ -41,24 +43,39 @@ export function AppHeader({ rightSlot }: AppHeaderProps) {
     .slice(0, 2)
     .toUpperCase();
 
+  const isDashboard = pathname === "/dashboard";
+  const isArenas = pathname === "/arenas";
+
   return (
     <header className="sticky top-0 z-30 border-b border-border/80 bg-background/80 backdrop-blur-md">
       <div className="mx-auto flex h-16 max-w-6xl items-center justify-between px-4 sm:px-6">
-        <div className="flex items-center gap-6">
-          <Link
-            href="/dashboard"
-            className="group inline-flex items-center"
-          >
+        <div className="flex items-center gap-4 sm:gap-6">
+          <Link href="/dashboard" className="group inline-flex items-center">
             <LappdLogo size={28} wordmarkClassName="tracking-[0.14em]" />
           </Link>
 
-          <nav className="hidden sm:flex items-center gap-1">
+          <nav className="flex items-center gap-1">
             <Link
               href="/dashboard"
-              className="inline-flex items-center gap-1.5 rounded-lg px-2.5 py-1.5 text-xs font-medium text-muted-foreground hover:bg-secondary hover:text-foreground transition-colors"
+              className={`inline-flex items-center gap-1.5 rounded-lg px-2.5 py-1.5 text-xs font-medium transition-colors ${
+                isDashboard
+                  ? "bg-secondary text-foreground"
+                  : "text-muted-foreground hover:bg-secondary/70 hover:text-foreground"
+              }`}
             >
               <LayoutGrid className="h-3.5 w-3.5" />
-              <span>Arenas</span>
+              <span className="hidden xs:inline sm:inline">My Rooms</span>
+            </Link>
+            <Link
+              href="/arenas"
+              className={`inline-flex items-center gap-1.5 rounded-lg px-2.5 py-1.5 text-xs font-medium transition-colors ${
+                isArenas
+                  ? "bg-secondary text-foreground"
+                  : "text-muted-foreground hover:bg-secondary/70 hover:text-foreground"
+              }`}
+            >
+              <Compass className="h-3.5 w-3.5" />
+              <span>Open Arenas</span>
             </Link>
           </nav>
         </div>
@@ -103,6 +120,11 @@ export function AppHeader({ rightSlot }: AppHeaderProps) {
                     <p className="text-xs font-medium text-foreground truncate">
                       {displayName}
                     </p>
+                    {user?.username && (
+                      <p className="text-[11px] font-mono text-muted-foreground truncate">
+                        @{user.username}
+                      </p>
+                    )}
                     {email && (
                       <p className="text-[11px] text-muted-foreground truncate mt-0.5">
                         {email}

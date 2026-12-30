@@ -13,10 +13,12 @@ import {
   ArrowLeft,
   Calendar,
   Check,
-  Copy,
+  Globe,
   Loader2,
+  Lock,
   Pencil,
   Plus,
+  UserPlus,
   Users,
   X,
 } from "lucide-react";
@@ -31,6 +33,7 @@ import { ArenaScoreboard } from "@/components/rooms/arena-scoreboard";
 import { RaceChart } from "@/components/rooms/race-chart";
 import { EntriesLedger } from "@/components/rooms/entries-ledger";
 import { ActivityFeed } from "@/components/rooms/activity-feed";
+import { InviteModal } from "@/components/rooms/invite-modal";
 import { formatSeasonWindow } from "@/lib/currency";
 
 function ArenaContent({ roomId }: { roomId: Id<"rooms"> }) {
@@ -38,10 +41,10 @@ function ArenaContent({ roomId }: { roomId: Id<"rooms"> }) {
   const updateFxRate = useMutation(api.rooms.updateFxRate);
 
   const [logOpen, setLogOpen] = useState(false);
+  const [inviteOpen, setInviteOpen] = useState(false);
   const [selectedEntry, setSelectedEntry] = useState<EnrichedEntry | null>(
     null
   );
-  const [copied, setCopied] = useState(false);
   const [mobileTab, setMobileTab] = useState<"ledger" | "activity">("ledger");
 
   // Inline FX edit state (owner only)
@@ -79,17 +82,6 @@ function ArenaContent({ roomId }: { roomId: Id<"rooms"> }) {
   } = dashboard;
 
   const isOwner = currentUserRole === "owner";
-
-  const handleCopyInvite = async () => {
-    const url = `${window.location.origin}/join/${room.inviteCode}`;
-    try {
-      await navigator.clipboard.writeText(url);
-      setCopied(true);
-      setTimeout(() => setCopied(false), 1800);
-    } catch {
-      // Clipboard unavailable
-    }
-  };
 
   const openFxEdit = () => {
     setFxInput(String(room.usdToNgnRate));
@@ -147,6 +139,20 @@ function ArenaContent({ roomId }: { roomId: Id<"rooms"> }) {
             <span className="inline-flex items-center gap-1.5 rounded-lg border border-border bg-card px-2.5 py-1 font-mono tabular-nums">
               <Users className="h-3.5 w-3.5" />
               {members.length}/{room.maxMembers} players
+            </span>
+
+            <span className="inline-flex items-center gap-1.5 rounded-lg border border-border bg-card px-2.5 py-1 text-[11px]">
+              {room.isOpen ? (
+                <>
+                  <Globe className="h-3.5 w-3.5 text-[#10B981]" />
+                  <span>Open Arena</span>
+                </>
+              ) : (
+                <>
+                  <Lock className="h-3.5 w-3.5 text-muted-foreground" />
+                  <span>Private</span>
+                </>
+              )}
             </span>
 
             {room.baseCurrency !== "USD" && (editingFx ? (
@@ -224,20 +230,11 @@ function ArenaContent({ roomId }: { roomId: Id<"rooms"> }) {
         <div className="flex flex-wrap items-center gap-2.5">
           <button
             type="button"
-            onClick={handleCopyInvite}
+            onClick={() => setInviteOpen(true)}
             className="h-10 inline-flex items-center gap-2 rounded-xl border border-border bg-card hover:bg-secondary px-3.5 text-xs font-medium text-foreground transition-colors"
           >
-            {copied ? (
-              <>
-                <Check className="h-3.5 w-3.5 text-[#10B981]" />
-                <span className="text-[#10B981]">Link Copied</span>
-              </>
-            ) : (
-              <>
-                <Copy className="h-3.5 w-3.5 text-muted-foreground" />
-                <span>Copy Invite Link</span>
-              </>
-            )}
+            <UserPlus className="h-3.5 w-3.5 text-muted-foreground" />
+            <span>Invite Players</span>
           </button>
 
           <button
@@ -322,6 +319,14 @@ function ArenaContent({ roomId }: { roomId: Id<"rooms"> }) {
           <ActivityFeed items={activity} />
         </div>
       </div>
+
+      <InviteModal
+        open={inviteOpen}
+        onClose={() => setInviteOpen(false)}
+        roomId={room._id}
+        roomName={room.name}
+        inviteCode={room.inviteCode}
+      />
 
       <LogEarningsModal
         open={logOpen}

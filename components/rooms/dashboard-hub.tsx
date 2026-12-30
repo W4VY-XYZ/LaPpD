@@ -2,10 +2,12 @@
 
 import { useState } from "react";
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import {
   Authenticated,
   AuthLoading,
   Unauthenticated,
+  useMutation,
   useQuery,
 } from "convex/react";
 import { motion } from "motion/react";
@@ -16,15 +18,134 @@ import {
   Clock,
   Copy,
   KeyRound,
+  Loader2,
+  Mail,
   Plus,
   Trophy,
   Users,
+  X,
 } from "lucide-react";
 import { api } from "@/convex/_generated/api";
+import type { Id } from "@/convex/_generated/dataModel";
 import { AppHeader } from "@/components/layout/app-header";
 import { CreateRoomModal } from "@/components/rooms/create-room-modal";
 import { JoinRoomModal } from "@/components/rooms/join-room-modal";
 import { formatMinorCurrency, formatSeasonWindow } from "@/lib/currency";
+
+function PendingInvitesBanner() {
+  const router = useRouter();
+  const invites = useQuery(api.rooms.listMyInvites);
+  const respondToInvite = useMutation(api.rooms.respondToInvite);
+  const [busyId, setBusyId] = useState<string | null>(null);
+  const [error, setError] = useState<string | null>(null);
+
+  if (!invites || invites.length === 0) return null;
+
+  const handleRespond = async (
+    inviteId: Id<"roomInvites">,
+    action: "accept" | "decline"
+  ) => {
+    setError(null);
+    setBusyId(inviteId);
+    try {
+      const roomId = await respondToInvite({ inviteId, action });
+      if (action === "accept" && roomId) {
+        router.push(`/room/${roomId}`);
+      }
+    } catch (err) {
+      setError(
+        err instanceof Error ? err.message : "Could not process invitation."
+      );
+    } finally {
+      setBusyId(null);
+    }
+  };
+
+  return (
+    <section className="mb-8 rounded-2xl border border-[#6366F1]/30 bg-[#6366F1]/[0.05] p-5">
+      <div className="mb-3.5 flex items-center justify-between gap-3">
+        <div className="flex items-center gap-2.5">
+          <span className="flex h-8 w-8 items-center justify-center rounded-lg bg-[#6366F1]/15 text-[#6366F1]">
+            <Mail className="h-4 w-4" />
+          </span>
+          <div>
+            <h2 className="text-sm font-medium text-foreground">
+              Arena Invitations
+            </h2>
+            <p className="text-xs text-muted-foreground">
+              Players invited you directly via your username.
+            </p>
+          </div>
+        </div>
+        <span className="rounded-full bg-[#6366F1]/15 px-2.5 py-0.5 font-mono tabular-nums text-xs font-medium text-[#6366F1]">
+          {invites.length}
+        </span>
+      </div>
+
+      {error && (
+        <p className="mb-3 rounded-lg border border-[#F43F5E]/30 bg-[#F43F5E]/10 px-3 py-2 text-xs text-[#F43F5E]">
+          {error}
+        </p>
+      )}
+
+      <div className="space-y-2.5">
+        {invites.map((inv) => {
+          const isBusy = busyId === inv._id;
+          return (
+            <div
+              key={inv._id}
+              className="flex flex-col gap-3 rounded-xl border border-border bg-card p-4 sm:flex-row sm:items-center sm:justify-between"
+            >
+              <div className="min-w-0">
+                <div className="flex items-center gap-2">
+                  <span className="text-sm font-medium text-foreground truncate">
+                    {inv.roomName}
+                  </span>
+                  <span className="rounded-md border border-border bg-background px-1.5 py-0.5 font-mono text-[10px] text-muted-foreground">
+                    {inv.baseCurrency}
+                  </span>
+                </div>
+                <p className="mt-0.5 text-xs text-muted-foreground">
+                  Invited by {inv.inviterName}
+                  {inv.inviterUsername ? ` (@${inv.inviterUsername})` : ""} ·{" "}
+                  <span className="font-mono tabular-nums">
+                    {inv.memberCount}/{inv.maxMembers}
+                  </span>{" "}
+                  · {formatSeasonWindow(inv.startsAt, inv.endsAt)}
+                </p>
+              </div>
+
+              <div className="flex items-center gap-2 shrink-0">
+                <button
+                  type="button"
+                  disabled={isBusy}
+                  onClick={() => void handleRespond(inv._id, "decline")}
+                  className="h-8 inline-flex items-center gap-1 rounded-lg border border-border bg-secondary hover:bg-accent px-3 text-xs font-medium text-muted-foreground hover:text-foreground transition-colors disabled:opacity-50"
+                >
+                  <X className="h-3.5 w-3.5" />
+                  <span>Decline</span>
+                </button>
+                <button
+                  type="button"
+                  disabled={isBusy}
+                  onClick={() => void handleRespond(inv._id, "accept")}
+                  className="h-8 inline-flex items-center gap-1.5 rounded-lg bg-[#6366F1] hover:bg-[#818CF8] px-3.5 text-xs font-medium text-white transition-colors disabled:opacity-50"
+                >
+                  {isBusy ? (
+                    <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                  ) : (
+                    <Check className="h-3.5 w-3.5" />
+                  )}
+                  <span>Accept &amp; Join</span>
+                </button>
+              </div>
+            </div>
+          );
+        })}
+      </div>
+    </section>
+  );
+}
 
 function RoomsGrid({
   onCreateOpen,
@@ -43,9 +164,8 @@ function RoomsGrid({
   ) => {
     e.preventDefault();
     e.stopPropagation();
-    const url = `${window.location.origin}/join/${inviteCode}`;
     try {
-      await navigator.clipboard.writeText(url);
+      await navigator.clipboard.writeText(inviteCode);
       setCopiedId(roomId);
       setTimeout(() => setCopiedId(null), 1800);
     } catch {
@@ -192,7 +312,7 @@ function RoomsGrid({
                 type="button"
                 onClick={(e) => handleCopyInvite(e, room._id, room.inviteCode)}
                 className="inline-flex items-center gap-1 rounded-md px-2 py-1 font-mono text-[11px] text-muted-foreground hover:bg-secondary hover:text-foreground transition-colors"
-                title="Copy invite link"
+                title="Copy invite code"
               >
                 {copiedId === room._id ? (
                   <>
@@ -265,6 +385,7 @@ export function DashboardHub() {
         </AuthLoading>
 
         <Authenticated>
+          <PendingInvitesBanner />
           <RoomsGrid
             onCreateOpen={() => setCreateOpen(true)}
             onJoinOpen={() => setJoinOpen(true)}

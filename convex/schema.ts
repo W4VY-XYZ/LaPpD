@@ -15,7 +15,9 @@ export default defineSchema({
     username: v.optional(v.string()),
     email: v.string(),
     avatarUrl: v.optional(v.string()),
-  }).index("by_clerk_id", ["clerkId"]),
+  })
+    .index("by_clerk_id", ["clerkId"])
+    .index("by_username", ["username"]),
 
   rooms: defineTable({
     name: v.string(),
@@ -26,6 +28,7 @@ export default defineSchema({
     endsAt: v.number(),
     createdBy: v.id("users"),
     maxMembers: v.optional(v.number()),
+    isOpen: v.optional(v.boolean()),
   }).index("by_invite_code", ["inviteCode"]),
 
   roomMembers: defineTable({
@@ -72,4 +75,17 @@ export default defineSchema({
     ),
     message: v.string(),
   }).index("by_room", ["roomId"]),
+
+  roomInvites: defineTable({
+    roomId: v.id("rooms"),
+    inviterId: v.id("users"),
+    inviteeId: v.id("users"),
+    status: v.union(
+      v.literal("pending"),
+      v.literal("accepted"),
+      v.literal("declined")
+    ),
+  })
+    .index("by_invitee_and_status", ["inviteeId", "status"])
+    .index("by_room_and_invitee", ["roomId", "inviteeId"]),
 });
