@@ -2,21 +2,29 @@ import { v } from "convex/values";
 import { mutation, query } from "./_generated/server";
 
 export const syncUser = mutation({
-  args: {},
+  args: {
+    name: v.optional(v.string()),
+    username: v.optional(v.string()),
+    email: v.optional(v.string()),
+    avatarUrl: v.optional(v.string()),
+  },
   returns: v.id("users"),
-  handler: async (ctx) => {
+  handler: async (ctx, args) => {
     const identity = await ctx.auth.getUserIdentity();
     if (!identity) {
       throw new Error("Unauthenticated");
     }
 
     const clerkId = identity.subject;
-    const email = identity.email ?? "";
+    const email = args.email?.trim() || identity.email || "";
+    const username = args.username?.trim() || identity.nickname || undefined;
     const name =
-      identity.name ??
-      identity.nickname ??
+      args.name?.trim() ||
+      identity.name ||
+      username ||
       (email ? email.split("@")[0] : "Player");
-    const avatarUrl = identity.pictureUrl;
+    const avatarUrl =
+      args.avatarUrl?.trim() || identity.pictureUrl || undefined;
 
     const existing = await ctx.db
       .query("users")
@@ -26,11 +34,13 @@ export const syncUser = mutation({
     if (existing) {
       const updates: {
         name?: string;
+        username?: string;
         email?: string;
         avatarUrl?: string;
       } = {};
 
       if (existing.name !== name) updates.name = name;
+      if (existing.username !== username) updates.username = username;
       if (existing.email !== email) updates.email = email;
       if (existing.avatarUrl !== avatarUrl) updates.avatarUrl = avatarUrl;
 
@@ -43,6 +53,7 @@ export const syncUser = mutation({
     return await ctx.db.insert("users", {
       clerkId,
       name,
+      username,
       email,
       avatarUrl,
     });
