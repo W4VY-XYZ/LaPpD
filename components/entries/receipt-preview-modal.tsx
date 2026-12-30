@@ -67,7 +67,9 @@ export function ReceiptPreviewModal({
       setBlobUrl(null);
 
       try {
-        const token = await getToken({ template: "convex" });
+        const token =
+          (await getToken({ template: "convex" }).catch(() => null)) ??
+          (await getToken());
         if (!token) {
           throw new Error("Authentication token unavailable.");
         }
