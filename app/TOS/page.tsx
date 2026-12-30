@@ -118,18 +118,15 @@ export default function TermsOfServicePage() {
               b. Currency Conversion &amp; Historical Snapshots
             </h3>
             <p className="mt-1">
-              Monetary entries are stored as integers in minor units (kobo for
-              NGN, cents for USD). When an entry currency differs from an
-              Arena&apos;s base currency, LaPpD converts it using the
-              Arena&apos;s configured{" "}
-              <code className="font-mono text-xs text-foreground">
-                usdToNgnRate
-              </code>{" "}
-              and snapshots both the FX rate and normalized amount at submission
-              time. Later FX rate edits by the Arena owner apply strictly to
-              future entries and do not alter historical standings. LaPpD does
-              not guarantee that user-configured FX rates match live market or
-              official central bank rates.
+              LaPpD supports 50+ global ISO currencies and stores all monetary
+              entries as integers in minor units (such as cents or kobo). When
+              an entry currency differs from an Arena&apos;s base currency,
+              LaPpD converts it using the agreed FX rate and snapshots both the
+              rate and normalized amount at submission time. Later FX rate edits
+              by the Arena owner apply strictly to future entries and do not
+              alter historical standings. LaPpD does not guarantee that
+              user-configured FX rates match live market or official central
+              bank rates.
             </p>
           </div>
           <div className="border-t border-border/80 pt-4">

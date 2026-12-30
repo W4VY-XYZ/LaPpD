@@ -23,14 +23,14 @@ import { ThemeToggle } from "@/components/theme/theme-toggle";
 function TelemetryPreviewCard() {
   const [verified, setVerified] = useState(false);
 
-  const johnTotal = verified ? 3_840_000 : 2_640_000;
-  const doeTotal = 3_120_000;
+  const johnTotal = verified ? 6_050 : 4_850;
+  const doeTotal = 5_320;
   const maxTotal = Math.max(johnTotal, doeTotal);
   const johnPct = Math.round((johnTotal / maxTotal) * 100);
   const doePct = Math.round((doeTotal / maxTotal) * 100);
   const gap = Math.abs(johnTotal - doeTotal);
 
-  const fmt = (n: number) => `₦${new Intl.NumberFormat("en-NG").format(n)}`;
+  const fmt = (n: number) => `$${new Intl.NumberFormat("en-US").format(n)}`;
 
   return (
     <motion.div
@@ -43,10 +43,10 @@ function TelemetryPreviewCard() {
       <div className="flex items-center justify-between gap-3 border-b border-border/80 pb-4">
         <div>
           <p className="font-mono text-[10px] uppercase tracking-[0.2em] text-muted-foreground">
-            2027 Season · NGN
+            2027 Season · USD
           </p>
           <p className="mt-1 text-sm font-medium text-foreground">
-            Lagos Builders Arena
+            Indie Builders Arena
           </p>
         </div>
         <span className="inline-flex items-center gap-1.5 rounded-full border border-border bg-background px-2.5 py-1 font-mono tabular-nums text-[11px] text-muted-foreground">
@@ -82,9 +82,8 @@ function TelemetryPreviewCard() {
                 {fmt(johnTotal)}
               </motion.p>
               <p
-                className={`font-mono tabular-nums text-[11px] ${
-                  verified ? "text-[#10B981]" : "text-[#F43F5E]"
-                }`}
+                className={`font-mono tabular-nums text-[11px] ${verified ? "text-[#10B981]" : "text-[#F43F5E]"
+                  }`}
               >
                 {verified ? `+${fmt(gap)} lead` : `Trailing by ${fmt(gap)}`}
               </p>
@@ -108,7 +107,7 @@ function TelemetryPreviewCard() {
                 JD
               </span>
               <div>
-                <p className="text-xs font-medium text-foreground">John Doe II</p>
+                <p className="text-xs font-medium text-foreground">Jane Doe</p>
                 <p className="font-mono tabular-nums text-[11px] text-muted-foreground">
                   7 verified receipts
                 </p>
@@ -120,9 +119,8 @@ function TelemetryPreviewCard() {
                 {fmt(doeTotal)}
               </p>
               <p
-                className={`inline-flex items-center gap-1 font-mono tabular-nums text-[11px] ${
-                  verified ? "text-[#F43F5E]" : "text-[#10B981]"
-                }`}
+                className={`inline-flex items-center gap-1 font-mono tabular-nums text-[11px] ${verified ? "text-[#F43F5E]" : "text-[#10B981]"
+                  }`}
               >
                 {!verified && <Crown className="h-3 w-3" />}
                 {verified ? `Trailing by ${fmt(gap)}` : `+${fmt(gap)} lead`}
@@ -180,11 +178,10 @@ function TelemetryPreviewCard() {
           <div className="min-w-0">
             <div className="flex items-center gap-2">
               <span
-                className={`inline-flex items-center gap-1 rounded-md px-2 py-0.5 text-[10px] font-medium uppercase tracking-wider ${
-                  verified
+                className={`inline-flex items-center gap-1 rounded-md px-2 py-0.5 text-[10px] font-medium uppercase tracking-wider ${verified
                     ? "bg-[#10B981]/15 text-[#10B981]"
                     : "bg-[#F59E0B]/15 text-[#F59E0B]"
-                }`}
+                  }`}
               >
                 {verified ? (
                   <CheckCircle2 className="h-3 w-3" />
@@ -198,18 +195,17 @@ function TelemetryPreviewCard() {
               </span>
             </div>
             <p className="mt-1 font-mono tabular-nums text-xs text-muted-foreground">
-              John Doe · +₦1,200,000 ($750 at 1,600)
+              John Doe · +$1,200 (€1,104 converted to USD)
             </p>
           </div>
 
           <button
             type="button"
             onClick={() => setVerified((v) => !v)}
-            className={`h-8 shrink-0 rounded-lg px-3 text-xs font-medium transition-colors ${
-              verified
+            className={`h-8 shrink-0 rounded-lg px-3 text-xs font-medium transition-colors ${verified
                 ? "border border-border bg-background text-muted-foreground hover:text-foreground"
                 : "bg-[#10B981] hover:bg-[#34D399] text-[#09090B]"
-            }`}
+              }`}
           >
             {verified ? "Reset Preview" : "Verify Receipt"}
           </button>
@@ -223,7 +219,7 @@ function TelemetryPreviewCard() {
               exit={{ opacity: 0, height: 0 }}
               className="mt-2.5 border-t border-border/80 pt-2.5 text-[11px] text-[#818CF8]"
             >
-              Overtake logged: John Doe passed John Doe II for #1 by ₦720,000.
+              Overtake logged: John Doe passed Jane Doe for #1 by $730.
             </motion.p>
           )}
         </AnimatePresence>
@@ -237,7 +233,7 @@ const STEPS = [
     number: "01",
     title: "Create an Arena",
     description:
-      "Set a season window, pick NGN or USD as the scoreboard currency, lock in your squad's agreed FX rate, and share an 8-character invite link.",
+      "Set a season window, pick from 50+ global currencies, lock in your squad's agreed FX rate, and invite friends by code, link, username, or email.",
     icon: Users,
   },
   {
@@ -373,7 +369,7 @@ export function LandingPage() {
                 </span>
                 <span className="inline-flex items-center gap-1.5">
                   <Scale className="h-3.5 w-3.5 text-[#6366F1]" />
-                  NGN & USD FX snapshotting
+                  50+ currencies &amp; FX snapshotting
                 </span>
                 <span className="inline-flex items-center gap-1.5">
                   <TrendingUp className="h-3.5 w-3.5 text-[#F59E0B]" />
@@ -445,8 +441,8 @@ export function LandingPage() {
             <LappdLogo size={24} wordmarkClassName="text-xs tracking-[0.14em]" />
             <span className="hidden sm:inline text-border">|</span>
             <p>
-              Competitive financial accountability without pooling a single
-              naira or dollar.
+              Competitive financial accountability across 50+ global currencies
+              without pooling money.
             </p>
           </div>
           <div className="flex items-center gap-5 shrink-0">

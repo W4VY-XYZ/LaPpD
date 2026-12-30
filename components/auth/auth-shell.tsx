@@ -22,9 +22,9 @@ const HIGHLIGHTS = [
       "Every proof image stays gated behind authenticated room checks. No public links.",
   },
   {
-    title: "NGN & USD FX snapshotting",
+    title: "50+ currencies & FX snapshotting",
     description:
-      "Lock in your squad's rate with integer-safe totals so history never rewrites itself.",
+      "Pick any global currency with integer-safe totals so history never rewrites itself.",
   },
   {
     title: "Peer-only verification",

@@ -84,10 +84,13 @@ export default function PrivacyPolicyPage() {
             </h3>
             <p className="mt-1">
               Room name, 8-character invite code, base leaderboard currency
-              (<code className="font-mono text-xs text-foreground">NGN</code> or{" "}
-              <code className="font-mono text-xs text-foreground">USD</code>),
-              agreed FX conversion rate, season start and end dates, squad size
-              limit, your role (owner or member), and join timestamp.
+              (from 50+ supported ISO currencies such as{" "}
+              <code className="font-mono text-xs text-foreground">USD</code>,{" "}
+              <code className="font-mono text-xs text-foreground">EUR</code>,{" "}
+              <code className="font-mono text-xs text-foreground">GBP</code>,{" "}
+              <code className="font-mono text-xs text-foreground">NGN</code>,
+              and more), agreed FX conversion rate, season start and end dates,
+              squad size limit, your role (owner or member), and join timestamp.
             </p>
           </div>
 
@@ -182,9 +185,9 @@ export default function PrivacyPolicyPage() {
           <li>
             <strong className="text-foreground">Operate Arenas:</strong>{" "}
             Authenticate you, enforce room membership and squad limits,
-            normalize NGN and USD earnings using your room&apos;s snapshotted FX
-            rate, and render live leaderboards, cumulative race charts, and
-            activity feeds.
+            normalize multi-currency earnings across 50+ supported currencies
+            using snapshotted FX rates, and render live leaderboards, cumulative
+            race charts, and activity feeds.
           </li>
           <li>
             <strong className="text-foreground">Peer Verification:</strong>{" "}
