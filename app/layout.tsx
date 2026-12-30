@@ -3,6 +3,7 @@ import localFont from "next/font/local";
 import { ClerkProvider } from "@clerk/nextjs";
 import { ConvexClientProvider } from "@/components/providers/convex-client-provider";
 import { ThemeProvider } from "@/components/providers/theme-provider";
+import { PullToRefresh } from "@/components/pwa/pull-to-refresh";
 import "./globals.css";
 
 const bricolage = localFont({
@@ -128,6 +129,7 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
         </head>
         <body className="min-h-full flex flex-col bg-background text-foreground">
           <ThemeProvider>
+            <PullToRefresh />
             <ConvexClientProvider>{children}</ConvexClientProvider>
           </ThemeProvider>
         </body>
