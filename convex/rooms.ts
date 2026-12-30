@@ -1,12 +1,40 @@
 import { v } from "convex/values";
 import { internal } from "./_generated/api";
-import type { Id } from "./_generated/dataModel";
+import type { Doc, Id } from "./_generated/dataModel";
+import type { MutationCtx } from "./_generated/server";
 import { mutation, query } from "./_generated/server";
 import { assertRoomMember, getAuthenticatedUser } from "./lib/auth";
 import { currencyValidator } from "./schema";
 
 const INVITE_ALPHABET = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
 const DEFAULT_MAX_MEMBERS = 5;
+const INVITE_TTL_MS = 7 * 24 * 60 * 60 * 1000; // 7 days
+
+function getInviteExpiresAt(inv: Doc<"roomInvites">): number {
+  return inv.expiresAt ?? inv._creationTime + INVITE_TTL_MS;
+}
+
+function isInviteActive(inv: Doc<"roomInvites">, now: number): boolean {
+  return inv.status === "pending" && getInviteExpiresAt(inv) > now;
+}
+
+async function expireRemainingInvitesIfFull(
+  ctx: MutationCtx,
+  roomId: Id<"rooms">,
+  capacity: number,
+  currentMemberCount: number
+) {
+  if (currentMemberCount < capacity) return;
+  const pending = await ctx.db
+    .query("roomInvites")
+    .withIndex("by_room_and_status", (q) =>
+      q.eq("roomId", roomId).eq("status", "pending")
+    )
+    .collect();
+  await Promise.all(
+    pending.map((inv) => ctx.db.patch(inv._id, { status: "expired" }))
+  );
+}
 
 function generateInviteCode(length = 8): string {
   let result = "";
@@ -187,6 +215,13 @@ export const joinRoom = mutation({
         });
       }
     }
+
+    await expireRemainingInvitesIfFull(
+      ctx,
+      room._id,
+      capacity,
+      members.length + 1
+    );
 
     return room._id;
   },
@@ -725,6 +760,13 @@ export const joinOpenRoom = mutation({
       message: `${user.name} joined from Open Arenas`,
     });
 
+    await expireRemainingInvitesIfFull(
+      ctx,
+      room._id,
+      capacity,
+      members.length + 1
+    );
+
     return room._id;
   },
 });
@@ -762,16 +804,26 @@ export const inviteUserByUsername = mutation({
       throw new Error(`This arena is already full (${capacity} players max).`);
     }
 
-    const pendingRoomInvites = await ctx.db
+    const now = Date.now();
+    const rawPendingInvites = await ctx.db
       .query("roomInvites")
       .withIndex("by_room_and_status", (q) =>
         q.eq("roomId", room._id).eq("status", "pending")
       )
       .collect();
 
-    if (pendingRoomInvites.length >= remainingSpots) {
+    const activePendingInvites: Doc<"roomInvites">[] = [];
+    for (const inv of rawPendingInvites) {
+      if (isInviteActive(inv, now)) {
+        activePendingInvites.push(inv);
+      } else {
+        await ctx.db.patch(inv._id, { status: "expired" });
+      }
+    }
+
+    if (activePendingInvites.length >= remainingSpots) {
       throw new Error(
-        `Pending invite limit reached (${pendingRoomInvites.length}/${remainingSpots} open ${
+        `Pending invite limit reached (${activePendingInvites.length}/${remainingSpots} open ${
           remainingSpots === 1 ? "spot" : "spots"
         }). Revoke an existing invite to send a new one.`
       );
@@ -817,7 +869,7 @@ export const inviteUserByUsername = mutation({
       )
       .collect();
 
-    if (existingInvites.some((inv) => inv.status === "pending")) {
+    if (existingInvites.some((inv) => isInviteActive(inv, now))) {
       throw new Error(`An invitation is already pending for @${target.username ?? rawHandle}.`);
     }
 
@@ -825,6 +877,7 @@ export const inviteUserByUsername = mutation({
       roomId: room._id,
       inviterId: inviter._id,
       inviteeId: target._id,
+      expiresAt: now + INVITE_TTL_MS,
       status: "pending",
     });
 
@@ -872,20 +925,30 @@ export const inviteByEmail = mutation({
       throw new Error(`This arena is already full (${capacity} players max).`);
     }
 
-    const pendingRoomInvites = await ctx.db
+    const now = Date.now();
+    const rawPendingEmailInvites = await ctx.db
       .query("roomInvites")
       .withIndex("by_room_and_status", (q) =>
         q.eq("roomId", room._id).eq("status", "pending")
       )
       .collect();
 
-    if (pendingRoomInvites.some((inv) => inv.inviteeEmail === normalizedEmail)) {
+    const activeEmailPending: Doc<"roomInvites">[] = [];
+    for (const inv of rawPendingEmailInvites) {
+      if (isInviteActive(inv, now)) {
+        activeEmailPending.push(inv);
+      } else {
+        await ctx.db.patch(inv._id, { status: "expired" });
+      }
+    }
+
+    if (activeEmailPending.some((inv) => inv.inviteeEmail === normalizedEmail)) {
       throw new Error(`An invitation is already pending for ${normalizedEmail}.`);
     }
 
-    if (pendingRoomInvites.length >= remainingSpots) {
+    if (activeEmailPending.length >= remainingSpots) {
       throw new Error(
-        `Pending invite limit reached (${pendingRoomInvites.length}/${remainingSpots} open ${
+        `Pending invite limit reached (${activeEmailPending.length}/${remainingSpots} open ${
           remainingSpots === 1 ? "spot" : "spots"
         }). Revoke an existing invite to send a new one.`
       );
@@ -909,7 +972,7 @@ export const inviteByEmail = mutation({
       }
 
       if (
-        pendingRoomInvites.some((inv) => inv.inviteeId === existingTarget._id)
+        activeEmailPending.some((inv) => inv.inviteeId === existingTarget._id)
       ) {
         throw new Error(
           `An invitation is already pending for ${normalizedEmail}.`
@@ -922,6 +985,7 @@ export const inviteByEmail = mutation({
       inviterId: inviter._id,
       inviteeId: existingTarget?._id,
       inviteeEmail: normalizedEmail,
+      expiresAt: now + INVITE_TTL_MS,
       status: "pending",
     });
 
@@ -966,11 +1030,16 @@ export const listRoomPendingInvites = query({
         .collect(),
     ]);
 
+    const now = Date.now();
     const capacity = room.maxMembers ?? DEFAULT_MAX_MEMBERS;
     const remainingSpots = Math.max(0, capacity - members.length);
+    const activeInvites =
+      remainingSpots > 0
+        ? pendingInvites.filter((inv) => isInviteActive(inv, now))
+        : [];
 
     const enriched = await Promise.all(
-      pendingInvites.map(async (inv) => {
+      activeInvites.map(async (inv) => {
         const [inviter, invitee] = await Promise.all([
           ctx.db.get(inv.inviterId),
           inv.inviteeId ? ctx.db.get(inv.inviteeId) : Promise.resolve(null),
@@ -982,6 +1051,7 @@ export const listRoomPendingInvites = query({
         return {
           _id: inv._id,
           _creationTime: inv._creationTime,
+          expiresAt: getInviteExpiresAt(inv),
           inviteeName: invitee?.name,
           inviteeUsername: invitee?.username,
           inviteeEmail: inv.inviteeEmail ?? invitee?.email,
@@ -1036,13 +1106,16 @@ export const listMyInvites = query({
 
     if (!user) return [];
 
-    const pendingInvites = await ctx.db
-      .query("roomInvites")
-      .withIndex("by_invitee_and_status", (q) =>
-        q.eq("inviteeId", user._id).eq("status", "pending")
-      )
-      .order("desc")
-      .collect();
+    const now = Date.now();
+    const pendingInvites = (
+      await ctx.db
+        .query("roomInvites")
+        .withIndex("by_invitee_and_status", (q) =>
+          q.eq("inviteeId", user._id).eq("status", "pending")
+        )
+        .order("desc")
+        .collect()
+    ).filter((inv) => isInviteActive(inv, now));
 
     const enriched = await Promise.all(
       pendingInvites.map(async (invite) => {
@@ -1056,17 +1129,20 @@ export const listMyInvites = query({
         ]);
 
         if (!room) return null;
+        const maxMembers = room.maxMembers ?? DEFAULT_MAX_MEMBERS;
+        if (members.length >= maxMembers) return null;
 
         return {
           _id: invite._id,
           _creationTime: invite._creationTime,
+          expiresAt: getInviteExpiresAt(invite),
           roomId: room._id,
           roomName: room.name,
           baseCurrency: room.baseCurrency,
           startsAt: room.startsAt,
           endsAt: room.endsAt,
           memberCount: members.length,
-          maxMembers: room.maxMembers ?? DEFAULT_MAX_MEMBERS,
+          maxMembers,
           inviterName: inviter?.name ?? "A player",
           inviterUsername: inviter?.username,
         };
@@ -1095,6 +1171,9 @@ export const respondToInvite = mutation({
       throw new Error("Forbidden");
     }
     if (invite.status !== "pending") {
+      if (invite.status === "expired") {
+        throw new Error("This invitation has expired.");
+      }
       return args.action === "accept" ? invite.roomId : null;
     }
 
@@ -1103,9 +1182,16 @@ export const respondToInvite = mutation({
       return null;
     }
 
+    if (!isInviteActive(invite, Date.now())) {
+      await ctx.db.patch(invite._id, { status: "expired" });
+      throw new Error(
+        "This invitation has expired (invitations are valid for 7 days)."
+      );
+    }
+
     const room = await ctx.db.get(invite.roomId);
     if (!room) {
-      await ctx.db.patch(invite._id, { status: "declined" });
+      await ctx.db.patch(invite._id, { status: "expired" });
       throw new Error("This arena no longer exists.");
     }
 
@@ -1123,6 +1209,7 @@ export const respondToInvite = mutation({
         .collect();
       const capacity = room.maxMembers ?? DEFAULT_MAX_MEMBERS;
       if (members.length >= capacity) {
+        await ctx.db.patch(invite._id, { status: "expired" });
         throw new Error(`This arena is already full (${capacity} players max).`);
       }
 
@@ -1139,6 +1226,15 @@ export const respondToInvite = mutation({
         type: "joined",
         message: `${user.name} accepted an invitation and entered the arena`,
       });
+
+      await ctx.db.patch(invite._id, { status: "accepted" });
+      await expireRemainingInvitesIfFull(
+        ctx,
+        room._id,
+        capacity,
+        members.length + 1
+      );
+      return room._id;
     }
 
     await ctx.db.patch(invite._id, { status: "accepted" });

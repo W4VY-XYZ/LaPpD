@@ -85,10 +85,12 @@ export default defineSchema({
     inviterId: v.id("users"),
     inviteeId: v.optional(v.id("users")),
     inviteeEmail: v.optional(v.string()),
+    expiresAt: v.optional(v.number()),
     status: v.union(
       v.literal("pending"),
       v.literal("accepted"),
-      v.literal("declined")
+      v.literal("declined"),
+      v.literal("expired")
     ),
   })
     .index("by_invitee_and_status", ["inviteeId", "status"])

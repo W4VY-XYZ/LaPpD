@@ -183,6 +183,7 @@ export const sendRoomInviteEmail = internalMutation({
       "",
       `Create your account or sign in to accept the invitation: ${joinUrl}`,
       `Invite code: ${args.inviteCode}`,
+      `Note: This invitation expires in 7 days or once the arena fills up.`,
     ].join("\n");
 
     const html = `
@@ -207,6 +208,9 @@ export const sendRoomInviteEmail = internalMutation({
           <a href="${escapeHtml(joinUrl)}" style="display:inline-block;background:#6366F1;color:#FFFFFF;text-decoration:none;font-size:13px;font-weight:500;padding:11px 18px;border-radius:10px;">
             Accept Invitation
           </a>
+          <p style="margin:16px 0 0;font-size:11px;color:#71717A;">
+            This invitation expires automatically in 7 days or once the arena reaches capacity.
+          </p>
         </div>
       </div>
     `;

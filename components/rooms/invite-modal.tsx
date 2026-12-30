@@ -383,6 +383,12 @@ export function InviteModal({
                           : inv.inviteeEmail && inv.inviteeUsername
                             ? inv.inviteeEmail
                             : `Invited by ${inv.inviterName}`;
+                      const daysLeft = Math.max(
+                        1,
+                        Math.ceil(
+                          (inv.expiresAt - Date.now()) / (24 * 60 * 60 * 1000)
+                        )
+                      );
                       const isRevoking = revokingId === inv._id;
 
                       return (
@@ -395,7 +401,7 @@ export function InviteModal({
                               {label}
                             </p>
                             <p className="truncate text-[11px] text-muted-foreground">
-                              {sub}
+                              {sub} · expires in {daysLeft}d
                             </p>
                           </div>
                           {inv.canRevoke && (
