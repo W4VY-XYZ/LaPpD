@@ -1,7 +1,8 @@
 "use client";
 
-import { useState, type FormEvent } from "react";
+import { Suspense, useEffect, useState, type FormEvent } from "react";
 import Link from "next/link";
+import { useSearchParams } from "next/navigation";
 import {
   Authenticated,
   AuthLoading,
@@ -34,12 +35,16 @@ import { ArenaScoreboard } from "@/components/rooms/arena-scoreboard";
 import { RaceChart } from "@/components/rooms/race-chart";
 import { EntriesLedger } from "@/components/rooms/entries-ledger";
 import { ActivityFeed } from "@/components/rooms/activity-feed";
+import { RoomChat } from "@/components/rooms/room-chat";
 import { InviteModal } from "@/components/rooms/invite-modal";
 import { ManageRoomModal } from "@/components/rooms/manage-room-modal";
 import { formatSeasonWindow } from "@/lib/currency";
 
 function ArenaContent({ roomId }: { roomId: Id<"rooms"> }) {
+  const searchParams = useSearchParams();
+  const initialTab = searchParams.get("tab") === "chat" ? "chat" : "ledger";
   const dashboard = useQuery(api.rooms.getRoomDashboard, { roomId });
+  const chatData = useQuery(api.chat.listRoomMessages, { roomId });
   const updateFxRate = useMutation(api.rooms.updateFxRate);
 
   const [logOpen, setLogOpen] = useState(false);
@@ -48,7 +53,29 @@ function ArenaContent({ roomId }: { roomId: Id<"rooms"> }) {
   const [selectedEntry, setSelectedEntry] = useState<EnrichedEntry | null>(
     null
   );
-  const [mobileTab, setMobileTab] = useState<"ledger" | "activity">("ledger");
+  const [mobileTab, setMobileTab] = useState<"ledger" | "chat" | "activity">(
+    initialTab
+  );
+  const [desktopRightTab, setDesktopRightTab] = useState<"chat" | "activity">(
+    initialTab === "chat" ? "chat" : "activity"
+  );
+  const [isDesktop, setIsDesktop] = useState(false);
+
+  useEffect(() => {
+    if (typeof window === "undefined") return;
+    const mq = window.matchMedia("(min-width: 1024px)");
+    setIsDesktop(mq.matches);
+    const handler = (e: MediaQueryListEvent) => setIsDesktop(e.matches);
+    mq.addEventListener("change", handler);
+    return () => mq.removeEventListener("change", handler);
+  }, []);
+
+  const isChatVisible = isDesktop
+    ? desktopRightTab === "chat"
+    : mobileTab === "chat";
+
+  const unreadChatCount =
+    chatData?.messages.filter((m) => !m.hasRead).length ?? 0;
 
   // Inline FX edit state (owner only)
   const [editingFx, setEditingFx] = useState(false);
@@ -285,28 +312,44 @@ function ArenaContent({ roomId }: { roomId: Id<"rooms"> }) {
       />
 
       {/* Mobile Tab Switcher for Bottom Split View */}
-      <div className="flex items-center gap-1 rounded-xl border border-border bg-card p-1 lg:hidden">
+      <div className="grid grid-cols-3 gap-1 rounded-xl border border-border bg-card p-1 lg:hidden">
         <button
           type="button"
           onClick={() => setMobileTab("ledger")}
-          className={`flex-1 h-9 rounded-lg text-xs font-medium transition-colors ${
+          className={`h-9 rounded-lg text-xs font-medium transition-colors ${
             mobileTab === "ledger"
               ? "bg-[#6366F1] text-white"
               : "text-muted-foreground hover:text-foreground"
           }`}
         >
-          Entries Ledger ({entries.length})
+          Ledger ({entries.length})
+        </button>
+        <button
+          type="button"
+          onClick={() => setMobileTab("chat")}
+          className={`h-9 inline-flex items-center justify-center gap-1.5 rounded-lg text-xs font-medium transition-colors ${
+            mobileTab === "chat"
+              ? "bg-[#6366F1] text-white"
+              : "text-muted-foreground hover:text-foreground"
+          }`}
+        >
+          <span>Chat</span>
+          {unreadChatCount > 0 && (
+            <span className="rounded-full bg-[#F43F5E] px-1.5 py-0.5 font-mono text-[9px] text-white">
+              {unreadChatCount}
+            </span>
+          )}
         </button>
         <button
           type="button"
           onClick={() => setMobileTab("activity")}
-          className={`flex-1 h-9 rounded-lg text-xs font-medium transition-colors ${
+          className={`h-9 rounded-lg text-xs font-medium transition-colors ${
             mobileTab === "activity"
               ? "bg-[#6366F1] text-white"
               : "text-muted-foreground hover:text-foreground"
           }`}
         >
-          Live Activity ({activity.length})
+          Activity ({activity.length})
         </button>
       </div>
 
@@ -326,11 +369,66 @@ function ArenaContent({ roomId }: { roomId: Id<"rooms"> }) {
         </div>
 
         <div
-          className={`lg:col-span-5 ${
-            mobileTab === "activity" ? "block" : "hidden lg:block"
+          className={`lg:col-span-5 space-y-3 ${
+            mobileTab === "chat" || mobileTab === "activity"
+              ? "block"
+              : "hidden lg:block"
           }`}
         >
-          <ActivityFeed items={activity} />
+          {/* Desktop Right-Column Toggle: Squad Chat vs Live Activity */}
+          <div className="hidden lg:grid grid-cols-2 gap-1 rounded-xl border border-border bg-card p-1">
+            <button
+              type="button"
+              onClick={() => setDesktopRightTab("chat")}
+              className={`h-8 inline-flex items-center justify-center gap-1.5 rounded-lg text-xs font-medium transition-colors ${
+                desktopRightTab === "chat"
+                  ? "bg-[#6366F1] text-white"
+                  : "text-muted-foreground hover:text-foreground"
+              }`}
+            >
+              <span>Squad Chat</span>
+              {unreadChatCount > 0 && (
+                <span className="rounded-full bg-[#F43F5E] px-1.5 py-0.5 font-mono text-[9px] text-white">
+                  {unreadChatCount}
+                </span>
+              )}
+            </button>
+            <button
+              type="button"
+              onClick={() => setDesktopRightTab("activity")}
+              className={`h-8 rounded-lg text-xs font-medium transition-colors ${
+                desktopRightTab === "activity"
+                  ? "bg-[#6366F1] text-white"
+                  : "text-muted-foreground hover:text-foreground"
+              }`}
+            >
+              Live Activity ({activity.length})
+            </button>
+          </div>
+
+          <div
+            className={
+              mobileTab === "chat"
+                ? "block"
+                : desktopRightTab === "chat"
+                ? "hidden lg:block"
+                : "hidden"
+            }
+          >
+            <RoomChat roomId={room._id} isVisible={isChatVisible} />
+          </div>
+
+          <div
+            className={
+              mobileTab === "activity"
+                ? "block"
+                : desktopRightTab === "activity"
+                ? "hidden lg:block"
+                : "hidden"
+            }
+          >
+            <ActivityFeed items={activity} />
+          </div>
         </div>
       </div>
 
@@ -384,7 +482,15 @@ export function ArenaDashboard({ roomId }: { roomId: string }) {
         </AuthLoading>
 
         <Authenticated>
-          <ArenaContent roomId={roomId as Id<"rooms">} />
+          <Suspense
+            fallback={
+              <div className="flex items-center justify-center py-24 text-muted-foreground">
+                <Loader2 className="h-5 w-5 animate-spin text-[#6366F1]" />
+              </div>
+            }
+          >
+            <ArenaContent roomId={roomId as Id<"rooms">} />
+          </Suspense>
         </Authenticated>
 
         <Unauthenticated>

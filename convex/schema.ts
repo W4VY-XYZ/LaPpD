@@ -117,4 +117,34 @@ export default defineSchema({
   })
     .index("by_user", ["userId"])
     .index("by_endpoint", ["endpoint"]),
+
+  notifications: defineTable({
+    userId: v.id("users"),
+    type: v.union(
+      v.literal("overtake"),
+      v.literal("entry"),
+      v.literal("dispute"),
+      v.literal("invite"),
+      v.literal("chat")
+    ),
+    title: v.string(),
+    body: v.string(),
+    url: v.string(),
+    readAt: v.optional(v.number()),
+    createdAt: v.number(),
+  })
+    .index("by_user", ["userId", "createdAt"])
+    .index("by_user_unread", ["userId", "readAt"]),
+
+  roomMessages: defineTable({
+    roomId: v.id("rooms"),
+    userId: v.id("users"),
+    body: v.string(),
+    replyToId: v.optional(v.id("roomMessages")),
+    replyToAuthorName: v.optional(v.string()),
+    replyToSnippet: v.optional(v.string()),
+    readBy: v.array(v.id("users")),
+    allReadAt: v.optional(v.number()),
+    expiresAt: v.optional(v.number()),
+  }).index("by_room", ["roomId"]),
 });

@@ -17,7 +17,14 @@ export default function SSOCallbackPage() {
       let navigated = false;
       const navigate = async (to: string) => {
         navigated = true;
-        window.location.replace(to);
+        try {
+          await clerk.session?.getToken();
+        } catch {
+          // ignore
+        }
+        window.setTimeout(() => {
+          window.location.replace(to);
+        }, 120);
       };
 
       try {

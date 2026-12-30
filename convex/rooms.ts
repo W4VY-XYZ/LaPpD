@@ -881,6 +881,15 @@ export const inviteUserByUsername = mutation({
       status: "pending",
     });
 
+    await ctx.db.insert("notifications", {
+      userId: target._id,
+      type: "invite",
+      title: `Arena invite: ${room.name}`,
+      body: `${inviter.name} invited you to compete in ${room.name}. Tap to accept.`,
+      url: "/dashboard",
+      createdAt: now,
+    });
+
     await ctx.scheduler.runAfter(0, internal.pushActions.sendPushToUser, {
       userId: target._id,
       title: `Arena invite: ${room.name}`,
@@ -1385,7 +1394,7 @@ export const deleteRoom = mutation({
       throw new Error("Only the room owner can delete this arena.");
     }
 
-    const [entries, members, activity, invites] = await Promise.all([
+    const [entries, members, activity, invites, messages] = await Promise.all([
       ctx.db
         .query("entries")
         .withIndex("by_room", (q) => q.eq("roomId", args.roomId))
@@ -1399,6 +1408,10 @@ export const deleteRoom = mutation({
         .withIndex("by_room", (q) => q.eq("roomId", args.roomId))
         .collect(),
       ctx.db.query("roomInvites").collect(),
+      ctx.db
+        .query("roomMessages")
+        .withIndex("by_room", (q) => q.eq("roomId", args.roomId))
+        .collect(),
     ]);
 
     // Delete any remaining encrypted receipt blobs + entry reviews + entries
@@ -1419,6 +1432,7 @@ export const deleteRoom = mutation({
       ...members.map((m) => ctx.db.delete(m._id)),
       ...activity.map((a) => ctx.db.delete(a._id)),
       ...roomInvites.map((inv) => ctx.db.delete(inv._id)),
+      ...messages.map((msg) => ctx.db.delete(msg._id)),
     ]);
 
     await ctx.db.delete(args.roomId);

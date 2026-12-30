@@ -8,10 +8,14 @@
  * @module
  */
 
+import type * as chat from "../chat.js";
 import type * as emails from "../emails.js";
 import type * as entries from "../entries.js";
 import type * as http from "../http.js";
 import type * as lib_auth from "../lib/auth.js";
+import type * as notifications from "../notifications.js";
+import type * as push from "../push.js";
+import type * as pushActions from "../pushActions.js";
 import type * as rooms from "../rooms.js";
 import type * as users from "../users.js";
 
@@ -22,10 +26,14 @@ import type {
 } from "convex/server";
 
 declare const fullApi: ApiFromModules<{
+  chat: typeof chat;
   emails: typeof emails;
   entries: typeof entries;
   http: typeof http;
   "lib/auth": typeof lib_auth;
+  notifications: typeof notifications;
+  push: typeof push;
+  pushActions: typeof pushActions;
   rooms: typeof rooms;
   users: typeof users;
 }>;

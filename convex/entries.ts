@@ -317,10 +317,20 @@ export const createEntry = mutation({
     );
     for (const peer of peers) {
       if (peer.userId === user._id) continue;
+      const notifTitle = `New receipt in ${room.name}`;
+      const notifBody = `${user.name} logged ${formattedAmount} for "${title}". Verify it or call cap.`;
+      await ctx.db.insert("notifications", {
+        userId: peer.userId,
+        type: "entry",
+        title: notifTitle,
+        body: notifBody,
+        url: `/room/${room._id}`,
+        createdAt: Date.now(),
+      });
       await ctx.scheduler.runAfter(0, internal.pushActions.sendPushToUser, {
         userId: peer.userId,
-        title: `New receipt in ${room.name}`,
-        body: `${user.name} logged ${formattedAmount} for "${title}". Verify it or call cap.`,
+        title: notifTitle,
+        body: notifBody,
         url: `/room/${room._id}`,
         tag: `entry-${entryId}`,
       });
@@ -520,6 +530,15 @@ export const reviewEntry = mutation({
             });
           }
 
+          await ctx.db.insert("notifications", {
+            userId: member.userId,
+            type: "overtake",
+            title: copy.headline,
+            body: copy.body,
+            url: `/room/${room._id}`,
+            createdAt: Date.now(),
+          });
+
           await ctx.scheduler.runAfter(0, internal.pushActions.sendPushToUser, {
             userId: member.userId,
             title: copy.headline,
@@ -578,10 +597,24 @@ export const reviewEntry = mutation({
       });
     }
 
+    const disputeTitle = `Cap called on "${entry.title}"`;
+    const disputeBody = `${
+      isTie ? "Split vote" : reviewer.name
+    } disputed your entry in ${room.name}: ${finalReason}`;
+
+    await ctx.db.insert("notifications", {
+      userId: entry.userId,
+      type: "dispute",
+      title: disputeTitle,
+      body: disputeBody,
+      url: `/room/${room._id}`,
+      createdAt: Date.now(),
+    });
+
     await ctx.scheduler.runAfter(0, internal.pushActions.sendPushToUser, {
       userId: entry.userId,
-      title: `Cap called on "${entry.title}"`,
-      body: `${isTie ? "Split vote" : reviewer.name} disputed your entry in ${room.name}: ${finalReason}`,
+      title: disputeTitle,
+      body: disputeBody,
       url: `/room/${room._id}`,
       tag: `dispute-${entry._id}`,
     });

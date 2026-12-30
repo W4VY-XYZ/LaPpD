@@ -3,7 +3,7 @@
 import { Suspense, useEffect, useRef, useState, type FormEvent } from "react";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
-import { useAuth, useSignUp } from "@clerk/nextjs";
+import { useAuth, useClerk, useSignUp } from "@clerk/nextjs";
 import { motion, AnimatePresence } from "motion/react";
 import { ArrowRight, Loader2, MailCheck, UserCheck } from "lucide-react";
 import { AuthShell } from "@/components/auth/auth-shell";
@@ -11,6 +11,7 @@ import { GoogleIcon } from "@/components/auth/google-icon";
 
 function SignUpForm() {
   const { isLoaded, isSignedIn } = useAuth();
+  const clerk = useClerk();
   const { signUp, errors, fetchStatus } = useSignUp();
   const router = useRouter();
   const searchParams = useSearchParams();
@@ -19,9 +20,15 @@ function SignUpForm() {
   const isOAuthContinue = oauthParam === "continue";
   const isOAuthFailed = oauthParam === "failed";
 
+  const [isRedirecting, setIsRedirecting] = useState(false);
+
   useEffect(() => {
     if (isLoaded && isSignedIn) {
-      window.location.replace(redirectUrl);
+      setIsRedirecting(true);
+      const timer = window.setTimeout(() => {
+        window.location.replace(redirectUrl);
+      }, 100);
+      return () => window.clearTimeout(timer);
     }
   }, [isLoaded, isSignedIn, redirectUrl]);
 
@@ -43,7 +50,8 @@ function SignUpForm() {
     termsRef.current?.scrollIntoView({ behavior: "smooth", block: "center" });
   };
 
-  const isLoading = fetchStatus === "fetching" || redirectingToOAuth;
+  const isLoading =
+    fetchStatus === "fetching" || redirectingToOAuth || isRedirecting;
 
   // OAuth truly succeeded only when Clerk redirected back to ?oauth=continue
   // with a verified email already populated and only profile fields (e.g. username) missing.
@@ -105,15 +113,25 @@ function SignUpForm() {
     signUp.unverifiedFields.includes("email_address");
 
   const finalizeSession = async () => {
+    setIsRedirecting(true);
+    let targetUrl = redirectUrl;
     await signUp.finalize({
       navigate: ({ session, decorateUrl }) => {
         if (session?.currentTask) {
           return;
         }
-        const url = decorateUrl(redirectUrl);
-        window.location.replace(url);
+        targetUrl = decorateUrl(redirectUrl);
       },
     });
+    // Flush Clerk's session cookie before requesting server-protected /dashboard
+    try {
+      await clerk.session?.getToken();
+    } catch {
+      // ignore
+    }
+    window.setTimeout(() => {
+      window.location.replace(targetUrl);
+    }, 150);
   };
 
   // Auto-finalize if an OAuth round-trip already satisfied every requirement
@@ -254,6 +272,15 @@ function SignUpForm() {
     redirectUrl !== "/dashboard"
       ? `/sign-in?redirect_url=${encodeURIComponent(redirectUrl)}`
       : "/sign-in";
+
+  if (isRedirecting || (isLoaded && isSignedIn)) {
+    return (
+      <div className="min-h-screen flex flex-col items-center justify-center gap-3 bg-background text-muted-foreground">
+        <Loader2 className="h-5 w-5 animate-spin text-[#6366F1]" />
+        <p className="text-sm">Entering your arena...</p>
+      </div>
+    );
+  }
 
   if (isOAuthContinue && !isLoaded) {
     return (
