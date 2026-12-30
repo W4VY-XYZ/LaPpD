@@ -15,7 +15,9 @@ function SignUpForm() {
   const router = useRouter();
   const searchParams = useSearchParams();
   const redirectUrl = searchParams.get("redirect_url") || "/dashboard";
-  const isOAuthContinue = searchParams.get("oauth") === "continue";
+  const oauthParam = searchParams.get("oauth");
+  const isOAuthContinue = oauthParam === "continue";
+  const isOAuthFailed = oauthParam === "failed";
 
   useEffect(() => {
     if (isLoaded && isSignedIn) {
@@ -31,23 +33,73 @@ function SignUpForm() {
   const [code, setCode] = useState("");
   const [acceptedTerms, setAcceptedTerms] = useState(false);
   const [termsError, setTermsError] = useState(false);
+  const [redirectingToOAuth, setRedirectingToOAuth] = useState(false);
   const [localError, setLocalError] = useState<string | null>(null);
   const termsRef = useRef<HTMLLabelElement | null>(null);
+  const cleanedStaleRef = useRef(false);
 
   const flagMissingTerms = () => {
     setTermsError(true);
     termsRef.current?.scrollIntoView({ behavior: "smooth", block: "center" });
   };
 
-  const isLoading = fetchStatus === "fetching";
+  const isLoading = fetchStatus === "fetching" || redirectingToOAuth;
 
-  // After Google OAuth redirect to /sign-up#/continue, Clerk sets status to
-  // "missing_requirements" when required fields like username are still empty.
-  const needsMissingFields =
+  // OAuth truly succeeded only when Clerk redirected back to ?oauth=continue
+  // with a verified email already populated and only profile fields (e.g. username) missing.
+  const hasVerifiedOAuthSignUp =
+    !redirectingToOAuth &&
+    isOAuthContinue &&
     signUp.status === "missing_requirements" &&
-    signUp.missingFields.length > 0;
+    signUp.missingFields.length > 0 &&
+    Boolean(signUp.emailAddress) &&
+    !signUp.unverifiedFields.includes("email_address");
+
+  // Auto-invalidate any stale, canceled, or failed sign-up attempt on load
+  useEffect(() => {
+    if (!isLoaded || isSignedIn || redirectingToOAuth || cleanedStaleRef.current) {
+      return;
+    }
+
+    if (isOAuthFailed) {
+      cleanedStaleRef.current = true;
+      signUp.reset();
+      setLocalError("Google sign-up was not completed. Please try again.");
+      router.replace("/sign-up");
+      return;
+    }
+
+    if (isOAuthContinue && !hasVerifiedOAuthSignUp) {
+      cleanedStaleRef.current = true;
+      signUp.reset();
+      router.replace("/sign-up");
+      return;
+    }
+
+    // Normal visit to /sign-up with a leftover incomplete OAuth sign-up in storage
+    if (
+      !isOAuthContinue &&
+      signUp.status === "missing_requirements" &&
+      signUp.missingFields.length > 0
+    ) {
+      cleanedStaleRef.current = true;
+      signUp.reset();
+    }
+  }, [
+    isLoaded,
+    isSignedIn,
+    redirectingToOAuth,
+    isOAuthContinue,
+    isOAuthFailed,
+    hasVerifiedOAuthSignUp,
+    signUp,
+    router,
+  ]);
+
+  const needsMissingFields = hasVerifiedOAuthSignUp;
 
   const needsEmailVerification =
+    !redirectingToOAuth &&
     signUp.status === "missing_requirements" &&
     signUp.missingFields.length === 0 &&
     signUp.unverifiedFields.includes("email_address");
@@ -180,12 +232,14 @@ function SignUpForm() {
       return;
     }
 
+    setRedirectingToOAuth(true);
     const { error } = await signUp.sso({
       strategy: "oauth_google",
       redirectUrl,
       redirectCallbackUrl: "/sso-callback",
     });
     if (error) {
+      setRedirectingToOAuth(false);
       setLocalError(error.longMessage || error.message);
     }
   };

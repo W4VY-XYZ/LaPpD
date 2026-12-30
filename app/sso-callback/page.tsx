@@ -22,14 +22,30 @@ export default function SSOCallbackPage() {
           continueSignUpUrl: "/sign-up?oauth=continue",
         });
 
-        // If Clerk finished activating a session without navigating away, force dashboard
+        // 1. Session activated -> go straight to dashboard
         if (clerk.session) {
           window.location.replace("/dashboard");
+          return;
         }
+
+        // 2. OAuth succeeded and returned a verified email, only missing username
+        const pendingSignUp = clerk.client?.signUp;
+        if (
+          pendingSignUp?.status === "missing_requirements" &&
+          Boolean(pendingSignUp.emailAddress)
+        ) {
+          window.location.replace("/sign-up?oauth=continue");
+          return;
+        }
+
+        // 3. OAuth was canceled or did not complete -> invalidate and return cleanly
+        window.location.replace("/sign-up?oauth=failed");
       } catch {
-        window.location.replace(
-          clerk.session ? "/dashboard" : "/sign-up?oauth=continue"
-        );
+        if (clerk.session) {
+          window.location.replace("/dashboard");
+        } else {
+          window.location.replace("/sign-up?oauth=failed");
+        }
       }
     }
 
