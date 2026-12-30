@@ -12,6 +12,7 @@ export default defineSchema({
   users: defineTable({
     clerkId: v.string(),
     name: v.string(),
+    customNameSet: v.optional(v.boolean()),
     username: v.optional(v.string()),
     email: v.string(),
     avatarUrl: v.optional(v.string()),

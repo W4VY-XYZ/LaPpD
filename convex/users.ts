@@ -1,5 +1,18 @@
 import { v } from "convex/values";
 import { mutation, query } from "./_generated/server";
+import { getAuthenticatedUser } from "./lib/auth";
+
+/**
+ * Formats a full name like "John Doe" into "John D." for privacy.
+ * Leaves single-word names or already-abbreviated names untouched.
+ */
+function abbreviateFullName(raw: string): string {
+  const parts = raw.trim().split(/\s+/).filter(Boolean);
+  if (parts.length <= 1) return parts[0] ?? "Player";
+  const first = parts[0];
+  const lastInitial = parts[parts.length - 1][0]?.toUpperCase() ?? "";
+  return lastInitial ? `${first} ${lastInitial}.` : first;
+}
 
 export const syncUser = mutation({
   args: {
@@ -18,11 +31,12 @@ export const syncUser = mutation({
     const clerkId = identity.subject;
     const email = args.email?.trim() || identity.email || "";
     const username = args.username?.trim() || identity.nickname || undefined;
-    const name =
+    const rawName =
       args.name?.trim() ||
       identity.name ||
       username ||
       (email ? email.split("@")[0] : "Player");
+    const defaultFormattedName = abbreviateFullName(rawName);
     const avatarUrl =
       args.avatarUrl?.trim() || identity.pictureUrl || undefined;
 
@@ -39,7 +53,10 @@ export const syncUser = mutation({
         avatarUrl?: string;
       } = {};
 
-      if (existing.name !== name) updates.name = name;
+      // Respect user-edited custom names; only sync default abbreviated name otherwise
+      if (!existing.customNameSet && existing.name !== defaultFormattedName) {
+        updates.name = defaultFormattedName;
+      }
       if (existing.username !== username) updates.username = username;
       if (existing.email !== email) updates.email = email;
       if (existing.avatarUrl !== avatarUrl) updates.avatarUrl = avatarUrl;
@@ -52,11 +69,33 @@ export const syncUser = mutation({
 
     return await ctx.db.insert("users", {
       clerkId,
-      name,
+      name: defaultFormattedName,
+      customNameSet: false,
       username,
       email,
       avatarUrl,
     });
+  },
+});
+
+export const updateDisplayName = mutation({
+  args: {
+    name: v.string(),
+  },
+  returns: v.string(),
+  handler: async (ctx, args) => {
+    const user = await getAuthenticatedUser(ctx);
+    const trimmed = args.name.trim().replace(/\s+/g, " ");
+    if (trimmed.length < 2 || trimmed.length > 40) {
+      throw new Error("Display name must be between 2 and 40 characters.");
+    }
+
+    await ctx.db.patch(user._id, {
+      name: trimmed,
+      customNameSet: true,
+    });
+
+    return trimmed;
   },
 });
 

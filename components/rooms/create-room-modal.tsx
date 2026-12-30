@@ -44,6 +44,12 @@ export function CreateRoomModal({ open, onClose }: CreateRoomModalProps) {
   const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
+    if (open) {
+      setStartDate(getTodayIsoDate());
+    }
+  }, [open]);
+
+  useEffect(() => {
     if (!hasPickedCurrency) {
       setBaseCurrency(detectedCurrency);
       setRatePerUsd(String(getCurrencyInfo(detectedCurrency).defaultRatePerUsd));
