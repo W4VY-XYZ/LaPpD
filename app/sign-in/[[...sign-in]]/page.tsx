@@ -7,6 +7,7 @@ import { useAuth, useSignIn } from "@clerk/nextjs";
 import { motion, AnimatePresence } from "motion/react";
 import { ArrowRight, Loader2, ShieldCheck } from "lucide-react";
 import { AuthShell } from "@/components/auth/auth-shell";
+import { GoogleIcon } from "@/components/auth/google-icon";
 
 function SignInForm() {
   const { isLoaded, isSignedIn } = useAuth();
@@ -41,7 +42,7 @@ function SignInForm() {
         if (url.startsWith("http")) {
           window.location.href = url;
         } else {
-          router.push(url);
+          router.replace(url);
         }
       },
     });
@@ -110,6 +111,11 @@ function SignInForm() {
     errors.global?.[0]?.message ||
     null;
 
+  const signUpHref =
+    redirectUrl !== "/dashboard"
+      ? `/sign-up?redirect_url=${encodeURIComponent(redirectUrl)}`
+      : "/sign-up";
+
   return (
     <AuthShell
       title={needsVerification ? "Verify this device" : "Welcome back"}
@@ -118,16 +124,23 @@ function SignInForm() {
           ? "We sent a 6-digit verification code to your email address."
           : "Sign in to your arena to track receipts and live standings."
       }
+      topRightPrompt={
+        <>
+          New to LaPpD?{" "}
+          <Link
+            href={signUpHref}
+            className="text-foreground hover:text-[#6366F1] transition-colors font-medium"
+          >
+            Create an account
+          </Link>
+        </>
+      }
       footer={
         <>
-          New to Lappd?{" "}
+          New to LaPpD?{" "}
           <Link
-            href={
-              redirectUrl !== "/dashboard"
-                ? `/sign-up?redirect_url=${encodeURIComponent(redirectUrl)}`
-                : "/sign-up"
-            }
-            className="text-foreground hover:text-[#818CF8] transition-colors font-medium"
+            href={signUpHref}
+            className="text-foreground hover:text-[#6366F1] transition-colors font-medium"
           >
             Create an account
           </Link>
@@ -161,7 +174,7 @@ function SignInForm() {
                 value={code}
                 onChange={(e) => setCode(e.target.value)}
                 placeholder="123456"
-                className="w-full h-11 rounded-xl border border-border bg-background px-3.5 text-sm font-mono tabular-nums tracking-[0.2em] text-foreground placeholder:text-muted-foreground/50 focus:outline-none focus:ring-2 focus:ring-primary/50 focus:border-primary transition-all"
+                className="w-full h-11 rounded-xl border border-border bg-card px-3.5 text-sm font-mono tabular-nums tracking-[0.2em] text-foreground placeholder:text-muted-foreground/50 focus:outline-none focus:ring-2 focus:ring-primary/50 focus:border-primary transition-all"
               />
               {errors.fields.code && (
                 <p className="text-xs text-[#F43F5E]">
@@ -210,8 +223,9 @@ function SignInForm() {
               type="button"
               onClick={handleGoogleSignIn}
               disabled={isLoading}
-              className="w-full h-11 inline-flex items-center justify-center gap-2.5 rounded-xl border border-border bg-secondary hover:bg-accent text-sm font-medium text-foreground transition-colors disabled:opacity-50"
+              className="w-full h-11 inline-flex items-center justify-center gap-2.5 rounded-xl border border-border bg-card hover:bg-secondary text-sm font-medium text-foreground transition-colors disabled:opacity-50"
             >
+              <GoogleIcon className="h-4 w-4 shrink-0" />
               <span>Continue with Google</span>
             </button>
 
@@ -238,8 +252,8 @@ function SignInForm() {
                   required
                   value={identifier}
                   onChange={(e) => setIdentifier(e.target.value)}
-                  placeholder="you@domain.com"
-                  className="w-full h-11 rounded-xl border border-border bg-background px-3.5 text-sm text-foreground placeholder:text-muted-foreground/50 focus:outline-none focus:ring-2 focus:ring-primary/50 focus:border-primary transition-all"
+                  placeholder="johndoe@domain.com"
+                  className="w-full h-11 rounded-xl border border-border bg-card px-3.5 text-sm text-foreground placeholder:text-muted-foreground/50 focus:outline-none focus:ring-2 focus:ring-primary/50 focus:border-primary transition-all"
                 />
                 {errors.fields.identifier && (
                   <p className="text-xs text-[#F43F5E]">
@@ -263,7 +277,7 @@ function SignInForm() {
                   value={password}
                   onChange={(e) => setPassword(e.target.value)}
                   placeholder="Enter your password"
-                  className="w-full h-11 rounded-xl border border-border bg-background px-3.5 text-sm text-foreground placeholder:text-muted-foreground/50 focus:outline-none focus:ring-2 focus:ring-primary/50 focus:border-primary transition-all"
+                  className="w-full h-11 rounded-xl border border-border bg-card px-3.5 text-sm text-foreground placeholder:text-muted-foreground/50 focus:outline-none focus:ring-2 focus:ring-primary/50 focus:border-primary transition-all"
                 />
                 {errors.fields.password && (
                   <p className="text-xs text-[#F43F5E]">

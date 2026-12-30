@@ -23,12 +23,12 @@ import { ThemeToggle } from "@/components/theme/theme-toggle";
 function TelemetryPreviewCard() {
   const [verified, setVerified] = useState(false);
 
-  const tundeTotal = verified ? 3_840_000 : 2_640_000;
-  const chidiTotal = 3_120_000;
-  const maxTotal = Math.max(tundeTotal, chidiTotal);
-  const tundePct = Math.round((tundeTotal / maxTotal) * 100);
-  const chidiPct = Math.round((chidiTotal / maxTotal) * 100);
-  const gap = Math.abs(tundeTotal - chidiTotal);
+  const johnTotal = verified ? 3_840_000 : 2_640_000;
+  const doeTotal = 3_120_000;
+  const maxTotal = Math.max(johnTotal, doeTotal);
+  const johnPct = Math.round((johnTotal / maxTotal) * 100);
+  const doePct = Math.round((doeTotal / maxTotal) * 100);
+  const gap = Math.abs(johnTotal - doeTotal);
 
   const fmt = (n: number) => `₦${new Intl.NumberFormat("en-NG").format(n)}`;
 
@@ -62,10 +62,10 @@ function TelemetryPreviewCard() {
           <div className="flex items-center justify-between gap-2">
             <div className="flex items-center gap-2.5">
               <span className="flex h-8 w-8 items-center justify-center rounded-full bg-[#6366F1]/15 font-mono text-xs font-medium text-[#818CF8]">
-                TA
+                JD
               </span>
               <div>
-                <p className="text-xs font-medium text-foreground">Tunde A.</p>
+                <p className="text-xs font-medium text-foreground">John Doe</p>
                 <p className="font-mono tabular-nums text-[11px] text-muted-foreground">
                   {verified ? "9 verified receipts" : "8 verified receipts"}
                 </p>
@@ -74,12 +74,12 @@ function TelemetryPreviewCard() {
 
             <div className="text-right">
               <motion.p
-                key={tundeTotal}
+                key={johnTotal}
                 initial={{ opacity: 0.4, y: -3 }}
                 animate={{ opacity: 1, y: 0 }}
                 className="font-mono tabular-nums text-base font-medium text-foreground"
               >
-                {fmt(tundeTotal)}
+                {fmt(johnTotal)}
               </motion.p>
               <p
                 className={`font-mono tabular-nums text-[11px] ${
@@ -93,7 +93,7 @@ function TelemetryPreviewCard() {
 
           <div className="mt-3 h-1.5 w-full overflow-hidden rounded-full bg-secondary">
             <motion.div
-              animate={{ width: `${tundePct}%` }}
+              animate={{ width: `${johnPct}%` }}
               transition={{ duration: 0.65, ease: [0.22, 1, 0.36, 1] }}
               className="h-full rounded-full bg-[#6366F1]"
             />
@@ -105,10 +105,10 @@ function TelemetryPreviewCard() {
           <div className="flex items-center justify-between gap-2">
             <div className="flex items-center gap-2.5">
               <span className="flex h-8 w-8 items-center justify-center rounded-full bg-[#10B981]/15 font-mono text-xs font-medium text-[#10B981]">
-                CO
+                JD
               </span>
               <div>
-                <p className="text-xs font-medium text-foreground">Chidi O.</p>
+                <p className="text-xs font-medium text-foreground">John Doe II</p>
                 <p className="font-mono tabular-nums text-[11px] text-muted-foreground">
                   7 verified receipts
                 </p>
@@ -117,7 +117,7 @@ function TelemetryPreviewCard() {
 
             <div className="text-right">
               <p className="font-mono tabular-nums text-base font-medium text-foreground">
-                {fmt(chidiTotal)}
+                {fmt(doeTotal)}
               </p>
               <p
                 className={`inline-flex items-center gap-1 font-mono tabular-nums text-[11px] ${
@@ -132,7 +132,7 @@ function TelemetryPreviewCard() {
 
           <div className="mt-3 h-1.5 w-full overflow-hidden rounded-full bg-secondary">
             <motion.div
-              animate={{ width: `${chidiPct}%` }}
+              animate={{ width: `${doePct}%` }}
               transition={{ duration: 0.65, ease: [0.22, 1, 0.36, 1] }}
               className="h-full rounded-full bg-[#10B981]"
             />
@@ -198,7 +198,7 @@ function TelemetryPreviewCard() {
               </span>
             </div>
             <p className="mt-1 font-mono tabular-nums text-xs text-muted-foreground">
-              Tunde A. · +₦1,200,000 ($750 at 1,600)
+              John Doe · +₦1,200,000 ($750 at 1,600)
             </p>
           </div>
 
@@ -223,7 +223,7 @@ function TelemetryPreviewCard() {
               exit={{ opacity: 0, height: 0 }}
               className="mt-2.5 border-t border-border/80 pt-2.5 text-[11px] text-[#818CF8]"
             >
-              Overtake logged: Tunde A. passed Chidi O. for #1 by ₦720,000.
+              Overtake logged: John Doe passed John Doe II for #1 by ₦720,000.
             </motion.p>
           )}
         </AnimatePresence>

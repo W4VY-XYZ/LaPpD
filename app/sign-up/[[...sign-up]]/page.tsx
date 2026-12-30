@@ -5,8 +5,9 @@ import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { useAuth, useSignUp } from "@clerk/nextjs";
 import { motion, AnimatePresence } from "motion/react";
-import { ArrowRight, Loader2, MailCheck } from "lucide-react";
+import { ArrowRight, Loader2, MailCheck, UserCheck } from "lucide-react";
 import { AuthShell } from "@/components/auth/auth-shell";
+import { GoogleIcon } from "@/components/auth/google-icon";
 
 function SignUpForm() {
   const { isLoaded, isSignedIn } = useAuth();
@@ -27,13 +28,21 @@ function SignUpForm() {
   const [emailAddress, setEmailAddress] = useState("");
   const [password, setPassword] = useState("");
   const [code, setCode] = useState("");
+  const [acceptedTerms, setAcceptedTerms] = useState(false);
   const [localError, setLocalError] = useState<string | null>(null);
 
   const isLoading = fetchStatus === "fetching";
+
+  // After Google OAuth redirect to /sign-up#/continue, Clerk sets status to
+  // "missing_requirements" when required fields like username are still empty.
+  const needsMissingFields =
+    signUp.status === "missing_requirements" &&
+    signUp.missingFields.length > 0;
+
   const needsEmailVerification =
     signUp.status === "missing_requirements" &&
-    signUp.unverifiedFields.includes("email_address") &&
-    signUp.missingFields.length === 0;
+    signUp.missingFields.length === 0 &&
+    signUp.unverifiedFields.includes("email_address");
 
   const finalizeSession = async () => {
     await signUp.finalize({
@@ -45,15 +54,74 @@ function SignUpForm() {
         if (url.startsWith("http")) {
           window.location.href = url;
         } else {
-          router.push(url);
+          router.replace(url);
         }
       },
     });
   };
 
+  // Auto-finalize if an OAuth round-trip already satisfied every requirement
+  useEffect(() => {
+    if (signUp.status === "complete" && !isSignedIn) {
+      void finalizeSession();
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [signUp.status]);
+
+  const handleCompleteMissingFields = async (e: FormEvent) => {
+    e.preventDefault();
+    setLocalError(null);
+
+    const payload: {
+      username?: string;
+      firstName?: string;
+      lastName?: string;
+    } = {};
+
+    if (signUp.missingFields.includes("username")) {
+      const cleaned = username.trim();
+      if (cleaned.length < 4) {
+        setLocalError("Username must be at least 4 characters.");
+        return;
+      }
+      payload.username = cleaned;
+    }
+    if (signUp.missingFields.includes("first_name") && firstName.trim()) {
+      payload.firstName = firstName.trim();
+    }
+    if (signUp.missingFields.includes("last_name") && lastName.trim()) {
+      payload.lastName = lastName.trim();
+    }
+
+    const { error } = await signUp.update(payload);
+    if (error) {
+      setLocalError(error.longMessage || error.message);
+      return;
+    }
+
+    if (signUp.status === "complete") {
+      await finalizeSession();
+    } else if (
+      signUp.missingFields.length === 0 &&
+      signUp.unverifiedFields.includes("email_address")
+    ) {
+      const { error: sendError } = await signUp.verifications.sendEmailCode();
+      if (sendError) {
+        setLocalError(sendError.longMessage || sendError.message);
+      }
+    }
+  };
+
   const handleSignUp = async (e: FormEvent) => {
     e.preventDefault();
     setLocalError(null);
+
+    if (!acceptedTerms) {
+      setLocalError(
+        "Please accept the Privacy Policy and Terms of Service to continue."
+      );
+      return;
+    }
 
     const { error } = await signUp.password({
       emailAddress: emailAddress.trim(),
@@ -101,6 +169,14 @@ function SignUpForm() {
 
   const handleGoogleSignUp = async () => {
     setLocalError(null);
+
+    if (!acceptedTerms) {
+      setLocalError(
+        "Please accept the Privacy Policy and Terms of Service before continuing with Google."
+      );
+      return;
+    }
+
     const { error } = await signUp.sso({
       strategy: "oauth_google",
       redirectUrl,
@@ -117,24 +193,44 @@ function SignUpForm() {
     errors.global?.[0]?.message ||
     null;
 
+  const signInHref =
+    redirectUrl !== "/dashboard"
+      ? `/sign-in?redirect_url=${encodeURIComponent(redirectUrl)}`
+      : "/sign-in";
+
   return (
     <AuthShell
-      title={needsEmailVerification ? "Check your inbox" : "Create your account"}
+      title={
+        needsMissingFields
+          ? "Finish setting up your profile"
+          : needsEmailVerification
+            ? "Check your inbox"
+            : "Create your account"
+      }
       subtitle={
-        needsEmailVerification
-          ? `Enter the 6-digit verification code sent to ${emailAddress || "your email"}.`
-          : "Set up your profile to launch a room or accept an invite."
+        needsMissingFields
+          ? "Pick a username to finish connecting your Google account."
+          : needsEmailVerification
+            ? `Enter the 6-digit verification code sent to ${emailAddress || "your email"}.`
+            : "Set up your profile to launch an arena or accept an invite."
+      }
+      topRightPrompt={
+        <>
+          Already have an account?{" "}
+          <Link
+            href={signInHref}
+            className="text-foreground hover:text-[#6366F1] transition-colors font-medium"
+          >
+            Sign in
+          </Link>
+        </>
       }
       footer={
         <>
           Already have an account?{" "}
           <Link
-            href={
-              redirectUrl !== "/dashboard"
-                ? `/sign-in?redirect_url=${encodeURIComponent(redirectUrl)}`
-                : "/sign-in"
-            }
-            className="text-foreground hover:text-[#818CF8] transition-colors font-medium"
+            href={signInHref}
+            className="text-foreground hover:text-[#6366F1] transition-colors font-medium"
           >
             Sign in
           </Link>
@@ -142,7 +238,83 @@ function SignUpForm() {
       }
     >
       <AnimatePresence mode="wait">
-        {needsEmailVerification ? (
+        {needsMissingFields ? (
+          <motion.form
+            key="missing-fields"
+            initial={{ opacity: 0, x: 10 }}
+            animate={{ opacity: 1, x: 0 }}
+            exit={{ opacity: 0, x: -10 }}
+            transition={{ duration: 0.25 }}
+            onSubmit={handleCompleteMissingFields}
+            className="space-y-4"
+          >
+            {signUp.missingFields.includes("username") && (
+              <div className="space-y-1.5">
+                <label
+                  htmlFor="oauth-username"
+                  className="block text-xs font-medium text-muted-foreground"
+                >
+                  Username
+                </label>
+                <div className="relative">
+                  <span className="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 text-sm text-muted-foreground">
+                    @
+                  </span>
+                  <input
+                    id="oauth-username"
+                    type="text"
+                    autoComplete="username"
+                    required
+                    minLength={4}
+                    autoFocus
+                    value={username}
+                    onChange={(e) => setUsername(e.target.value)}
+                    placeholder="johndoe"
+                    className="w-full h-11 rounded-xl border border-border bg-card pl-8 pr-3.5 text-sm text-foreground placeholder:text-muted-foreground/50 focus:outline-none focus:ring-2 focus:ring-primary/50 focus:border-primary transition-all"
+                  />
+                </div>
+                <p className="text-[11px] text-muted-foreground">
+                  Lowercase letters, numbers, hyphens, and underscores (min 4
+                  chars).
+                </p>
+                {errors.fields.username && (
+                  <p className="text-xs text-[#F43F5E]">
+                    {errors.fields.username.message}
+                  </p>
+                )}
+              </div>
+            )}
+
+            {globalError && (
+              <p className="rounded-lg border border-[#F43F5E]/30 bg-[#F43F5E]/10 px-3 py-2 text-xs text-[#F43F5E]">
+                {globalError}
+              </p>
+            )}
+
+            <button
+              type="submit"
+              disabled={isLoading}
+              className="w-full h-11 inline-flex items-center justify-center gap-2 rounded-xl bg-[#6366F1] hover:bg-[#818CF8] text-sm font-medium text-white transition-colors disabled:opacity-50"
+            >
+              {isLoading ? (
+                <Loader2 className="h-4 w-4 animate-spin" />
+              ) : (
+                <>
+                  <UserCheck className="h-4 w-4" />
+                  <span>Continue to Dashboard</span>
+                </>
+              )}
+            </button>
+
+            <button
+              type="button"
+              onClick={() => signUp.reset()}
+              className="w-full text-xs text-muted-foreground hover:text-foreground transition-colors py-1"
+            >
+              Start over
+            </button>
+          </motion.form>
+        ) : needsEmailVerification ? (
           <motion.form
             key="verify-email"
             initial={{ opacity: 0, x: 10 }}
@@ -168,7 +340,7 @@ function SignUpForm() {
                 value={code}
                 onChange={(e) => setCode(e.target.value)}
                 placeholder="123456"
-                className="w-full h-11 rounded-xl border border-border bg-background px-3.5 text-sm font-mono tabular-nums tracking-[0.2em] text-foreground placeholder:text-muted-foreground/50 focus:outline-none focus:ring-2 focus:ring-primary/50 focus:border-primary transition-all"
+                className="w-full h-11 rounded-xl border border-border bg-card px-3.5 text-sm font-mono tabular-nums tracking-[0.2em] text-foreground placeholder:text-muted-foreground/50 focus:outline-none focus:ring-2 focus:ring-primary/50 focus:border-primary transition-all"
               />
               {errors.fields.code && (
                 <p className="text-xs text-[#F43F5E]">
@@ -212,14 +384,49 @@ function SignUpForm() {
             animate={{ opacity: 1, x: 0 }}
             exit={{ opacity: 0, x: 10 }}
             transition={{ duration: 0.25 }}
-            className="space-y-5"
+            className="space-y-4"
           >
+            {/* Required Terms & Privacy Acceptance */}
+            <label className="flex items-start gap-2.5 rounded-xl border border-border bg-card/60 px-3.5 py-2.5 cursor-pointer select-none">
+              <input
+                type="checkbox"
+                checked={acceptedTerms}
+                onChange={(e) => {
+                  setAcceptedTerms(e.target.checked);
+                  if (e.target.checked && localError?.includes("Privacy Policy")) {
+                    setLocalError(null);
+                  }
+                }}
+                className="mt-0.5 h-4 w-4 rounded border-border accent-[#6366F1] shrink-0"
+              />
+              <span className="text-xs leading-relaxed text-muted-foreground">
+                I agree to the{" "}
+                <Link
+                  href="/privacy"
+                  target="_blank"
+                  className="text-foreground underline underline-offset-2 hover:text-[#6366F1]"
+                >
+                  Privacy Policy
+                </Link>{" "}
+                and{" "}
+                <Link
+                  href="/TOS"
+                  target="_blank"
+                  className="text-foreground underline underline-offset-2 hover:text-[#6366F1]"
+                >
+                  Terms of Service
+                </Link>
+                .
+              </span>
+            </label>
+
             <button
               type="button"
               onClick={handleGoogleSignUp}
               disabled={isLoading}
-              className="w-full h-11 inline-flex items-center justify-center gap-2.5 rounded-xl border border-border bg-secondary hover:bg-accent text-sm font-medium text-foreground transition-colors disabled:opacity-50"
+              className="w-full h-11 inline-flex items-center justify-center gap-2.5 rounded-xl border border-border bg-card hover:bg-secondary text-sm font-medium text-foreground transition-colors disabled:opacity-50"
             >
+              <GoogleIcon className="h-4 w-4 shrink-0" />
               <span>Continue with Google</span>
             </button>
 
@@ -246,8 +453,8 @@ function SignUpForm() {
                     autoComplete="given-name"
                     value={firstName}
                     onChange={(e) => setFirstName(e.target.value)}
-                    placeholder="Tunde"
-                    className="w-full h-10 rounded-xl border border-border bg-background px-3 text-sm text-foreground placeholder:text-muted-foreground/50 focus:outline-none focus:ring-2 focus:ring-primary/50 focus:border-primary transition-all"
+                    placeholder="John"
+                    className="w-full h-10 rounded-xl border border-border bg-card px-3 text-sm text-foreground placeholder:text-muted-foreground/50 focus:outline-none focus:ring-2 focus:ring-primary/50 focus:border-primary transition-all"
                   />
                 </div>
                 <div className="space-y-1.5">
@@ -263,8 +470,8 @@ function SignUpForm() {
                     autoComplete="family-name"
                     value={lastName}
                     onChange={(e) => setLastName(e.target.value)}
-                    placeholder="Adeyemi"
-                    className="w-full h-10 rounded-xl border border-border bg-background px-3 text-sm text-foreground placeholder:text-muted-foreground/50 focus:outline-none focus:ring-2 focus:ring-primary/50 focus:border-primary transition-all"
+                    placeholder="Doe"
+                    className="w-full h-10 rounded-xl border border-border bg-card px-3 text-sm text-foreground placeholder:text-muted-foreground/50 focus:outline-none focus:ring-2 focus:ring-primary/50 focus:border-primary transition-all"
                   />
                 </div>
               </div>
@@ -276,17 +483,22 @@ function SignUpForm() {
                 >
                   Username
                 </label>
-                <input
-                  id="username"
-                  type="text"
-                  autoComplete="username"
-                  required
-                  minLength={4}
-                  value={username}
-                  onChange={(e) => setUsername(e.target.value)}
-                  placeholder="tundebuilds"
-                  className="w-full h-10 rounded-xl border border-border bg-background px-3.5 text-sm text-foreground placeholder:text-muted-foreground/50 focus:outline-none focus:ring-2 focus:ring-primary/50 focus:border-primary transition-all"
-                />
+                <div className="relative">
+                  <span className="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 text-sm text-muted-foreground">
+                    @
+                  </span>
+                  <input
+                    id="username"
+                    type="text"
+                    autoComplete="username"
+                    required
+                    minLength={4}
+                    value={username}
+                    onChange={(e) => setUsername(e.target.value)}
+                    placeholder="johndoe"
+                    className="w-full h-10 rounded-xl border border-border bg-card pl-8 pr-3.5 text-sm text-foreground placeholder:text-muted-foreground/50 focus:outline-none focus:ring-2 focus:ring-primary/50 focus:border-primary transition-all"
+                  />
+                </div>
                 {errors.fields.username && (
                   <p className="text-xs text-[#F43F5E]">
                     {errors.fields.username.message}
@@ -308,8 +520,8 @@ function SignUpForm() {
                   required
                   value={emailAddress}
                   onChange={(e) => setEmailAddress(e.target.value)}
-                  placeholder="you@domain.com"
-                  className="w-full h-10 rounded-xl border border-border bg-background px-3.5 text-sm text-foreground placeholder:text-muted-foreground/50 focus:outline-none focus:ring-2 focus:ring-primary/50 focus:border-primary transition-all"
+                  placeholder="johndoe@domain.com"
+                  className="w-full h-10 rounded-xl border border-border bg-card px-3.5 text-sm text-foreground placeholder:text-muted-foreground/50 focus:outline-none focus:ring-2 focus:ring-primary/50 focus:border-primary transition-all"
                 />
                 {errors.fields.emailAddress && (
                   <p className="text-xs text-[#F43F5E]">
@@ -339,7 +551,7 @@ function SignUpForm() {
                   value={password}
                   onChange={(e) => setPassword(e.target.value)}
                   placeholder="Use a memorable passphrase"
-                  className="w-full h-10 rounded-xl border border-border bg-background px-3.5 text-sm text-foreground placeholder:text-muted-foreground/50 focus:outline-none focus:ring-2 focus:ring-primary/50 focus:border-primary transition-all"
+                  className="w-full h-10 rounded-xl border border-border bg-card px-3.5 text-sm text-foreground placeholder:text-muted-foreground/50 focus:outline-none focus:ring-2 focus:ring-primary/50 focus:border-primary transition-all"
                 />
                 {errors.fields.password && (
                   <p className="text-xs text-[#F43F5E]">
