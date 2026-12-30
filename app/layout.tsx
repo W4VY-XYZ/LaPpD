@@ -27,10 +27,37 @@ const jetbrainsMono = localFont({
 });
 
 export const metadata: Metadata = {
-  title: "LaPpD — Receipts or It Didn't Happen",
+  metadataBase: new URL("https://lappd.w4vy.xyz"),
+  title: {
+    default: "LaPpD — Receipts or It Didn't Happen",
+    template: "%s | LaPpD",
+  },
   description:
     "Turn your group chat's fake hustle talk into a verified side-hustle race. Drop encrypted receipts, call cap on your friends, and lap the squad.",
   manifest: "/manifest.webmanifest",
+  openGraph: {
+    type: "website",
+    url: "https://lappd.w4vy.xyz",
+    siteName: "LaPpD",
+    title: "LaPpD — Talk less. Show the receipt. Lap your friends.",
+    description:
+      "Private side-hustle earnings arenas across 50+ currencies. Encrypted self-destructing receipts, peer verification, unfiltered overtake alerts, and disappearing squad chat.",
+    images: [
+      {
+        url: "/og-image.png",
+        width: 1200,
+        height: 630,
+        alt: "LaPpD — Side-Hustle Earnings Arena Preview",
+      },
+    ],
+  },
+  twitter: {
+    card: "summary_large_image",
+    title: "LaPpD — Talk less. Show the receipt. Lap your friends.",
+    description:
+      "Turn your group chat's fake hustle talk into a verified side-hustle race. Drop encrypted receipts, call cap, and lap your friends.",
+    images: ["/og-image.png"],
+  },
   appleWebApp: {
     capable: true,
     statusBarStyle: "black-translucent",
