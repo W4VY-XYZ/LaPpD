@@ -440,12 +440,29 @@ export function LandingPage() {
 
       {/* Footer */}
       <footer className="relative z-10 border-t border-border/80">
-        <div className="mx-auto flex max-w-6xl flex-col gap-3 px-4 py-8 text-xs text-muted-foreground sm:flex-row sm:items-center sm:justify-between sm:px-6">
-          <LappdLogo size={24} wordmarkClassName="text-xs tracking-[0.16em]" />
-          <p>
-            Competitive financial accountability without pooling a single naira
-            or dollar.
-          </p>
+        <div className="mx-auto flex max-w-6xl flex-col gap-4 px-4 py-8 text-xs text-muted-foreground sm:flex-row sm:items-center sm:justify-between sm:px-6">
+          <div className="flex flex-col gap-1.5 sm:flex-row sm:items-center sm:gap-4">
+            <LappdLogo size={24} wordmarkClassName="text-xs tracking-[0.14em]" />
+            <span className="hidden sm:inline text-border">|</span>
+            <p>
+              Competitive financial accountability without pooling a single
+              naira or dollar.
+            </p>
+          </div>
+          <div className="flex items-center gap-5 shrink-0">
+            <Link
+              href="/privacy"
+              className="hover:text-foreground transition-colors"
+            >
+              Privacy Policy
+            </Link>
+            <Link
+              href="/TOS"
+              className="hover:text-foreground transition-colors"
+            >
+              Terms of Service
+            </Link>
+          </div>
         </div>
       </footer>
     </div>
