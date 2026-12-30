@@ -8,6 +8,7 @@ const resend = new Resend(components.resend, {
 });
 
 const DEFAULT_FROM_ADDRESS = "LaPpD <notifications@lappd.w4vy.xyz>";
+const REPLY_TO_ADDRESS = ["hello@w4vy.xyz"];
 
 function getFromAddress(): string {
   return env.RESEND_FROM_EMAIL?.trim() || DEFAULT_FROM_ADDRESS;
@@ -79,6 +80,7 @@ export const sendOvertakeEmail = internalMutation({
     try {
       await resend.sendEmail(ctx, {
         from: getFromAddress(),
+        replyTo: REPLY_TO_ADDRESS,
         to: args.to,
         subject,
         html,
@@ -146,6 +148,7 @@ export const sendDisputeEmail = internalMutation({
     try {
       await resend.sendEmail(ctx, {
         from: getFromAddress(),
+        replyTo: REPLY_TO_ADDRESS,
         to: args.to,
         subject,
         html,

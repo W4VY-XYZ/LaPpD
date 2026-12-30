@@ -1,18 +1,25 @@
 "use client";
 
-import { Suspense, useState, type FormEvent } from "react";
+import { Suspense, useEffect, useState, type FormEvent } from "react";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
-import { useSignUp } from "@clerk/nextjs";
+import { useAuth, useSignUp } from "@clerk/nextjs";
 import { motion, AnimatePresence } from "motion/react";
 import { ArrowRight, Loader2, MailCheck } from "lucide-react";
 import { AuthShell } from "@/components/auth/auth-shell";
 
 function SignUpForm() {
+  const { isLoaded, isSignedIn } = useAuth();
   const { signUp, errors, fetchStatus } = useSignUp();
   const router = useRouter();
   const searchParams = useSearchParams();
   const redirectUrl = searchParams.get("redirect_url") || "/dashboard";
+
+  useEffect(() => {
+    if (isLoaded && isSignedIn) {
+      router.replace(redirectUrl);
+    }
+  }, [isLoaded, isSignedIn, redirectUrl, router]);
 
   const [firstName, setFirstName] = useState("");
   const [lastName, setLastName] = useState("");

@@ -196,6 +196,14 @@ export default function PrivacyPolicyPage() {
             <code className="font-mono text-xs text-foreground">
               notifications@lappd.w4vy.xyz
             </code>{" "}
+            (no-reply automated sender; replies route to{" "}
+            <a
+              href="mailto:hello@w4vy.xyz"
+              className="text-foreground underline underline-offset-4 hover:text-[#6366F1]"
+            >
+              hello@w4vy.xyz
+            </a>
+            ){" "}
             when you are overtaken for #1 in an Arena or when a peer calls cap
             on one of your entries (including the dispute reason). We do not
             send unsolicited marketing blasts.
@@ -388,10 +396,10 @@ export default function PrivacyPolicyPage() {
             You may request deletion of your entire LaPpD account and personal
             data (including removal of associated receipts) by emailing{" "}
             <a
-              href="mailto:notifications@lappd.w4vy.xyz"
+              href="mailto:hello@w4vy.xyz"
               className="text-foreground underline underline-offset-4 hover:text-[#6366F1]"
             >
-              notifications@lappd.w4vy.xyz
+              hello@w4vy.xyz
             </a>{" "}
             from your registered email address. We will process verified
             deletion requests within 30 days.
@@ -428,10 +436,10 @@ export default function PrivacyPolicyPage() {
         <p>
           To exercise any of these rights, contact us at{" "}
           <a
-            href="mailto:notifications@lappd.w4vy.xyz"
+            href="mailto:hello@w4vy.xyz"
             className="text-foreground underline underline-offset-4 hover:text-[#6366F1]"
           >
-            notifications@lappd.w4vy.xyz
+            hello@w4vy.xyz
           </a>
           .
         </p>
@@ -476,10 +484,10 @@ export default function PrivacyPolicyPage() {
           <p className="text-muted-foreground">
             Email:{" "}
             <a
-              href="mailto:notifications@lappd.w4vy.xyz"
+              href="mailto:hello@w4vy.xyz"
               className="text-foreground underline underline-offset-4 hover:text-[#6366F1]"
             >
-              notifications@lappd.w4vy.xyz
+              hello@w4vy.xyz
             </a>
           </p>
           <p className="text-muted-foreground">

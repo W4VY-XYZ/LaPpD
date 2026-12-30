@@ -121,7 +121,7 @@ export function LegalShell({
               Terms of Service
             </Link>
             <a
-              href="mailto:notifications@lappd.w4vy.xyz"
+              href="mailto:hello@w4vy.xyz"
               className="hover:text-foreground transition-colors"
             >
               Contact
