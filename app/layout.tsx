@@ -1,24 +1,35 @@
 import type { Metadata, Viewport } from "next";
-import { Geist, Geist_Mono } from "next/font/google";
+import localFont from "next/font/local";
 import { ClerkProvider } from "@clerk/nextjs";
 import { ConvexClientProvider } from "@/components/providers/convex-client-provider";
 import { ThemeProvider } from "@/components/providers/theme-provider";
 import "./globals.css";
 
-const geistSans = Geist({
-  variable: "--font-geist-sans",
-  subsets: ["latin"],
+const bricolage = localFont({
+  src: "./fonts/bricolage-grotesque.woff2",
+  variable: "--font-display",
+  weight: "200 800",
+  display: "swap",
 });
 
-const geistMono = Geist_Mono({
-  variable: "--font-geist-mono",
-  subsets: ["latin"],
+const jakarta = localFont({
+  src: "./fonts/plus-jakarta-sans.woff2",
+  variable: "--font-body",
+  weight: "200 800",
+  display: "swap",
+});
+
+const jetbrainsMono = localFont({
+  src: "./fonts/jetbrains-mono.woff2",
+  variable: "--font-code",
+  weight: "100 800",
+  display: "swap",
 });
 
 export const metadata: Metadata = {
-  title: "LaPpD — Side-Hustle Earnings Arena",
+  title: "LaPpD — Receipts or It Didn't Happen",
   description:
-    "Track side-hustle earnings head-to-head with friends. Upload proof, verify receipts, and race to the top.",
+    "Turn your group chat's fake hustle talk into a verified side-hustle race. Drop encrypted receipts, call cap on your friends, and lap the squad.",
   manifest: "/manifest.webmanifest",
   appleWebApp: {
     capable: true,
@@ -67,7 +78,7 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
       <html
         lang="en"
         suppressHydrationWarning
-        className={`${geistSans.variable} ${geistMono.variable} h-full antialiased`}
+        className={`${bricolage.variable} ${jakarta.variable} ${jetbrainsMono.variable} h-full antialiased`}
       >
         <head>
           <script dangerouslySetInnerHTML={{ __html: themeInitScript }} />

@@ -9,11 +9,12 @@ import {
   CheckCircle2,
   Clock,
   Crown,
+  Flame,
   Lock,
+  MessageSquare,
   ReceiptText,
   Scale,
   ShieldCheck,
-  Sparkles,
   TrendingUp,
   Users,
 } from "lucide-react";
@@ -45,13 +46,13 @@ function TelemetryPreviewCard() {
           <p className="font-mono text-[10px] uppercase tracking-[0.2em] text-muted-foreground">
             2027 Season · USD
           </p>
-          <p className="mt-1 text-sm font-medium text-foreground">
-            Indie Builders Arena
+          <p className="mt-1 text-sm font-semibold text-foreground">
+            &ldquo;No More Broke Excuses&rdquo; Arena
           </p>
         </div>
         <span className="inline-flex items-center gap-1.5 rounded-full border border-border bg-background px-2.5 py-1 font-mono tabular-nums text-[11px] text-muted-foreground">
           <span className="h-1.5 w-1.5 rounded-full bg-[#10B981]" />
-          Live Telemetry
+          Live Smoke
         </span>
       </div>
 
@@ -65,7 +66,9 @@ function TelemetryPreviewCard() {
                 JD
               </span>
               <div>
-                <p className="text-xs font-medium text-foreground">John Doe</p>
+                <p className="text-xs font-medium text-foreground">
+                  John D. <span className="font-mono text-[10px] text-muted-foreground">@johndoe</span>
+                </p>
                 <p className="font-mono tabular-nums text-[11px] text-muted-foreground">
                   {verified ? "9 verified receipts" : "8 verified receipts"}
                 </p>
@@ -82,10 +85,11 @@ function TelemetryPreviewCard() {
                 {fmt(johnTotal)}
               </motion.p>
               <p
-                className={`font-mono tabular-nums text-[11px] ${verified ? "text-[#10B981]" : "text-[#F43F5E]"
-                  }`}
+                className={`font-mono tabular-nums text-[11px] ${
+                  verified ? "text-[#10B981]" : "text-[#F43F5E]"
+                }`}
               >
-                {verified ? `+${fmt(gap)} lead` : `Trailing by ${fmt(gap)}`}
+                {verified ? `Up ${fmt(gap)} (talking spicy)` : `Down ${fmt(gap)} (sweating)`}
               </p>
             </div>
           </div>
@@ -107,7 +111,9 @@ function TelemetryPreviewCard() {
                 JD
               </span>
               <div>
-                <p className="text-xs font-medium text-foreground">Jane Doe</p>
+                <p className="text-xs font-medium text-foreground">
+                  Jane D. <span className="font-mono text-[10px] text-muted-foreground">@janedoe</span>
+                </p>
                 <p className="font-mono tabular-nums text-[11px] text-muted-foreground">
                   7 verified receipts
                 </p>
@@ -119,11 +125,12 @@ function TelemetryPreviewCard() {
                 {fmt(doeTotal)}
               </p>
               <p
-                className={`inline-flex items-center gap-1 font-mono tabular-nums text-[11px] ${verified ? "text-[#F43F5E]" : "text-[#10B981]"
-                  }`}
+                className={`inline-flex items-center gap-1 font-mono tabular-nums text-[11px] ${
+                  verified ? "text-[#F43F5E]" : "text-[#10B981]"
+                }`}
               >
                 {!verified && <Crown className="h-3 w-3" />}
-                {verified ? `Trailing by ${fmt(gap)}` : `+${fmt(gap)} lead`}
+                {verified ? `Lapped by ${fmt(gap)}` : `Up ${fmt(gap)} (unbothered)`}
               </p>
             </div>
           </div>
@@ -141,7 +148,7 @@ function TelemetryPreviewCard() {
       {/* Subtle SVG Race Curve */}
       <div className="mt-5 rounded-2xl border border-border bg-background px-4 py-3.5">
         <div className="mb-2 flex items-center justify-between text-[11px] text-muted-foreground">
-          <span>Cumulative trajectory</span>
+          <span>Who&apos;s actually outside vs. just tweeting</span>
           <span className="font-mono tabular-nums">Jan - Sep</span>
         </div>
         <svg
@@ -178,36 +185,38 @@ function TelemetryPreviewCard() {
           <div className="min-w-0">
             <div className="flex items-center gap-2">
               <span
-                className={`inline-flex items-center gap-1 rounded-md px-2 py-0.5 text-[10px] font-medium uppercase tracking-wider ${verified
+                className={`inline-flex items-center gap-1 rounded-md px-2 py-0.5 text-[10px] font-medium uppercase tracking-wider ${
+                  verified
                     ? "bg-[#10B981]/15 text-[#10B981]"
                     : "bg-[#F59E0B]/15 text-[#F59E0B]"
-                  }`}
+                }`}
               >
                 {verified ? (
                   <CheckCircle2 className="h-3 w-3" />
                 ) : (
                   <Clock className="h-3 w-3" />
                 )}
-                {verified ? "Verified" : "Pending"}
+                {verified ? "Verified (Receipt Nuked)" : "Needs Peer Audit"}
               </span>
               <span className="truncate text-xs font-medium text-foreground">
-                Fintech Design Retainer
+                3am Emergency Client Fix
               </span>
             </div>
             <p className="mt-1 font-mono tabular-nums text-xs text-muted-foreground">
-              John Doe · +$1,200 (€1,104 converted to USD)
+              @johndoe · +$1,200 (€1,104 converted to USD)
             </p>
           </div>
 
           <button
             type="button"
             onClick={() => setVerified((v) => !v)}
-            className={`h-8 shrink-0 rounded-lg px-3 text-xs font-medium transition-colors ${verified
+            className={`h-8 shrink-0 rounded-lg px-3 text-xs font-medium transition-colors ${
+              verified
                 ? "border border-border bg-background text-muted-foreground hover:text-foreground"
                 : "bg-[#10B981] hover:bg-[#34D399] text-[#09090B]"
-              }`}
+            }`}
           >
-            {verified ? "Reset Preview" : "Verify Receipt"}
+            {verified ? "Undo That" : "Stamp It Legit"}
           </button>
         </div>
 
@@ -217,9 +226,10 @@ function TelemetryPreviewCard() {
               initial={{ opacity: 0, height: 0 }}
               animate={{ opacity: 1, height: "auto" }}
               exit={{ opacity: 0, height: 0 }}
-              className="mt-2.5 border-t border-border/80 pt-2.5 text-[11px] text-[#818CF8]"
+              className="mt-2.5 border-t border-border/80 pt-2.5 text-[11px] font-medium text-[#818CF8]"
             >
-              Overtake logged: John Doe passed Jane Doe for #1 by $730.
+              Alert sent to @janedoe: &ldquo;@johndoe just lapped you by $730,
+              lock tf in.&rdquo;
             </motion.p>
           )}
         </AnimatePresence>
@@ -231,23 +241,23 @@ function TelemetryPreviewCard() {
 const STEPS = [
   {
     number: "01",
-    title: "Create an Arena",
+    title: "Spin Up an Arena",
     description:
-      "Set a season window, pick from 50+ global currencies, lock in your squad's agreed FX rate, and invite friends by code, link, username, or email.",
+      "Set a season, pick from 50+ global currencies, lock in the FX rate, and drag your friends in via code, link, @username, or email. No corporate onboarding deck required.",
     icon: Users,
   },
   {
     number: "02",
-    title: "Upload Proof",
+    title: "Drop the Receipt",
     description:
-      "Log every non-salary side-hustle payout with a private bank alert or invoice screenshot. Files stay gated to your room members only.",
+      "Landed a freelance gig, SaaS payout, or weekend hustle? Upload the encrypted bank alert or invoice. Once everyone votes, the image self-destructs off our servers.",
     icon: ReceiptText,
   },
   {
     number: "03",
     title: "Verify or Call Cap",
     description:
-      "No self-approvals. A peer inspects the receipt and clicks Verify to update the race chart, or Calls Cap with a reason to keep the board honest.",
+      "Nobody approves their own money here. Your squad checks the proof — stamp it legit to move the race chart, or hit Call Cap if that screenshot looks suspiciously Photoshopped.",
     icon: ShieldCheck,
   },
 ] as const;
@@ -281,7 +291,7 @@ export function LandingPage() {
               href="/dashboard"
               className="h-9 inline-flex items-center gap-1.5 rounded-xl bg-[#6366F1] hover:bg-[#818CF8] px-4 text-xs font-medium text-white transition-colors"
             >
-              <span>Open Dashboard</span>
+              <span>Enter Dashboard</span>
               <ArrowRight className="h-3.5 w-3.5" />
             </Link>
           ) : (
@@ -315,23 +325,27 @@ export function LandingPage() {
               className="lg:col-span-6 space-y-6"
             >
               <div className="inline-flex items-center gap-2 rounded-full border border-border bg-card px-3 py-1 text-xs text-muted-foreground">
-                <Sparkles className="h-3.5 w-3.5 text-[#6366F1]" />
-                <span>Private side-hustle accountability for squads of 2-5</span>
+                <Flame className="h-3.5 w-3.5 text-[#F59E0B]" />
+                <span>
+                  Because &ldquo;trust me bro, I&apos;m locked in&rdquo; is not
+                  a bank statement
+                </span>
               </div>
 
-              <h1 className="text-4xl sm:text-5xl lg:text-[54px] font-medium tracking-tight leading-[1.08] text-foreground">
-                Track the bag.{" "}
+              <h1 className="text-4xl sm:text-5xl lg:text-[54px] font-semibold tracking-tight leading-[1.06] text-foreground">
+                Talk less.{" "}
                 <span className="text-muted-foreground">
-                  Verify the receipts.
+                  Show the receipt.
                 </span>{" "}
                 Lap your friends.
               </h1>
 
               <p className="max-w-lg text-base text-muted-foreground leading-relaxed">
-                A calm, high-trust arena for competitive financial
-                accountability. Log side-hustle payouts with private proof, let
-                peers verify or call cap, and watch the season race unfold in
-                real time without pooling money.
+                Your group chat is full of self-proclaimed &ldquo;silent
+                millionaires&rdquo; who still split a $12 Uber. Put every
+                side-hustle payout on a live scoreboard, let the squad verify or
+                call cap, and get roasted in real time whenever someone passes
+                you. Zero pooled money. Maximum ego damage.
               </p>
 
               <div className="flex flex-wrap items-center gap-3 pt-2">
@@ -340,7 +354,7 @@ export function LandingPage() {
                     href="/dashboard"
                     className="h-11 inline-flex items-center gap-2 rounded-xl bg-[#6366F1] hover:bg-[#818CF8] px-5 text-sm font-medium text-white transition-colors"
                   >
-                    <span>Go to Your Arenas</span>
+                    <span>Back to Your Arenas</span>
                     <ArrowRight className="h-4 w-4" />
                   </Link>
                 ) : (
@@ -349,14 +363,14 @@ export function LandingPage() {
                       href="/sign-up"
                       className="h-11 inline-flex items-center gap-2 rounded-xl bg-[#6366F1] hover:bg-[#818CF8] px-5 text-sm font-medium text-white transition-colors"
                     >
-                      <span>Start a Room</span>
+                      <span>Start Talking Smoke</span>
                       <ArrowRight className="h-4 w-4" />
                     </Link>
                     <Link
                       href="/sign-in"
                       className="h-11 inline-flex items-center gap-2 rounded-xl border border-border bg-card hover:bg-secondary px-5 text-sm font-medium text-foreground transition-colors"
                     >
-                      <span>Sign In</span>
+                      <span>Already Inside? Sign In</span>
                     </Link>
                   </>
                 )}
@@ -365,15 +379,19 @@ export function LandingPage() {
               <div className="flex flex-wrap items-center gap-x-6 gap-y-2 pt-3 text-xs text-muted-foreground">
                 <span className="inline-flex items-center gap-1.5">
                   <Lock className="h-3.5 w-3.5 text-[#10B981]" />
-                  Private room-only receipts
+                  Encrypted, self-destructing receipts
                 </span>
                 <span className="inline-flex items-center gap-1.5">
                   <Scale className="h-3.5 w-3.5 text-[#6366F1]" />
-                  50+ currencies &amp; FX snapshotting
+                  50+ currencies (no FX excuses)
                 </span>
                 <span className="inline-flex items-center gap-1.5">
                   <TrendingUp className="h-3.5 w-3.5 text-[#F59E0B]" />
-                  Real-time overtake alerts
+                  Unfiltered overtake alerts
+                </span>
+                <span className="inline-flex items-center gap-1.5">
+                  <MessageSquare className="h-3.5 w-3.5 text-[#818CF8]" />
+                  Disappearing locker-room chat
                 </span>
               </div>
             </motion.div>
@@ -389,10 +407,10 @@ export function LandingPage() {
           <div className="mx-auto max-w-6xl px-4 py-20 sm:px-6">
             <div className="mb-12 max-w-xl">
               <p className="font-mono text-xs uppercase tracking-[0.18em] text-[#6366F1]">
-                How It Works
+                The Playbook
               </p>
-              <h2 className="mt-2 text-2xl sm:text-3xl font-medium tracking-tight text-foreground">
-                Three steps from credit alert to verified leaderboard.
+              <h2 className="mt-2 text-2xl sm:text-3xl font-semibold tracking-tight text-foreground">
+                Three steps from credit alert to humbling the group chat.
               </h2>
             </div>
 
@@ -420,7 +438,7 @@ export function LandingPage() {
                         {step.number}
                       </span>
                     </div>
-                    <h3 className="text-base font-medium tracking-tight text-foreground">
+                    <h3 className="text-base font-semibold tracking-tight text-foreground">
                       {step.title}
                     </h3>
                     <p className="mt-2 text-sm leading-relaxed text-muted-foreground">
@@ -441,8 +459,8 @@ export function LandingPage() {
             <LappdLogo size={24} wordmarkClassName="text-xs tracking-[0.14em]" />
             <span className="hidden sm:inline text-border">|</span>
             <p>
-              Competitive financial accountability across 50+ global currencies
-              without pooling money.
+              Friendly financial peer pressure across 50+ currencies. Zero
+              pooled money. Zero fake hustle.
             </p>
           </div>
           <div className="flex items-center gap-5 shrink-0">

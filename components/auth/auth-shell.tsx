@@ -17,24 +17,24 @@ interface AuthShellProps {
 
 const HIGHLIGHTS = [
   {
-    title: "Private room-only receipts",
+    title: "Encrypted, self-destructing receipts",
     description:
-      "Every proof image stays gated behind authenticated room checks. No public links.",
+      "End-to-end encrypted for your room only, and nuked from our servers the second your squad finishes voting.",
   },
   {
-    title: "50+ currencies & FX snapshotting",
+    title: "50+ global currencies",
     description:
-      "Pick any global currency with integer-safe totals so history never rewrites itself.",
+      "Dollars, Naira, Euros, Yen — we snapshot your squad's FX rate so nobody blames inflation when they lose.",
   },
   {
-    title: "Peer-only verification",
+    title: "Zero self-approvals. Call cap freely.",
     description:
-      "Zero self-approvals. Members verify each other's payouts or call cap with a reason.",
+      "Your friends audit your bag before it counts. Sketchy screenshot? Hit Call Cap and humble them.",
   },
   {
-    title: "Live standings & overtake alerts",
+    title: "Unfiltered overtake alerts & squad chat",
     description:
-      "Real-time cumulative race charts with instant email alerts when #1 changes hands.",
+      "Get lapped and we'll let you know with zero corporate politeness. Plus ephemeral room chat for live banter.",
   },
 ] as const;
 
@@ -63,21 +63,20 @@ export function AuthShell({
           </Link>
 
           <div className="mt-14 space-y-4">
-            <h2 className="text-3xl xl:text-4xl font-medium tracking-tight leading-[1.12] text-foreground">
-              Track the bag.{" "}
-              <span className="text-muted-foreground">
-                Verify the receipts.
-              </span>
+            <h2 className="text-3xl xl:text-4xl font-semibold tracking-tight leading-[1.1] text-foreground">
+              Receipts or it{" "}
+              <span className="text-muted-foreground">didn&apos;t happen.</span>
             </h2>
             <p className="max-w-sm text-sm leading-relaxed text-muted-foreground">
-              Private side-hustle arenas for small squads. Calm telemetry,
-              real-time rankings, and zero pooled money.
+              Stop letting that one friend lie about &ldquo;making moves in
+              silence.&rdquo; Put the side-hustle money on the board and let the
+              squad verify it.
             </p>
           </div>
 
           <div className="mt-12">
             <p className="mb-5 font-mono text-[10px] font-medium uppercase tracking-[0.2em] text-[#6366F1]">
-              What is included
+              How we keep it toxic (politely)
             </p>
             <ul className="space-y-5">
               {HIGHLIGHTS.map((item) => (
@@ -149,7 +148,7 @@ export function AuthShell({
             className="w-full max-w-[440px]"
           >
             <div className="mb-7 space-y-1.5">
-              <h1 className="text-2xl sm:text-3xl font-medium tracking-tight text-foreground">
+              <h1 className="text-2xl sm:text-3xl font-semibold tracking-tight text-foreground">
                 {title}
               </h1>
               <p className="text-sm text-muted-foreground leading-relaxed">
