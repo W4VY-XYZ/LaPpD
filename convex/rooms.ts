@@ -1,0 +1,547 @@
+import { v } from "convex/values";
+import type { Id } from "./_generated/dataModel";
+import { mutation, query } from "./_generated/server";
+import { assertRoomMember, getAuthenticatedUser } from "./lib/auth";
+import { currencyValidator } from "./schema";
+
+const INVITE_ALPHABET = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
+const DEFAULT_MAX_MEMBERS = 5;
+
+function generateInviteCode(length = 8): string {
+  let result = "";
+  for (let i = 0; i < length; i++) {
+    const idx = Math.floor(Math.random() * INVITE_ALPHABET.length);
+    result += INVITE_ALPHABET[idx];
+  }
+  return result;
+}
+
+export const createRoom = mutation({
+  args: {
+    name: v.string(),
+    baseCurrency: currencyValidator,
+    usdToNgnRate: v.number(),
+    startsAt: v.number(),
+    endsAt: v.number(),
+    maxMembers: v.optional(v.number()),
+  },
+  returns: v.id("rooms"),
+  handler: async (ctx, args) => {
+    const user = await getAuthenticatedUser(ctx);
+
+    const trimmedName = args.name.trim();
+    if (trimmedName.length < 2 || trimmedName.length > 80) {
+      throw new Error("Room name must be between 2 and 80 characters.");
+    }
+    if (!Number.isFinite(args.usdToNgnRate) || args.usdToNgnRate <= 0) {
+      throw new Error("FX rate must be a positive number.");
+    }
+    if (args.endsAt <= args.startsAt) {
+      throw new Error("End date must be after start date.");
+    }
+
+    const maxMembers = args.maxMembers ?? DEFAULT_MAX_MEMBERS;
+    if (!Number.isInteger(maxMembers) || maxMembers < 2 || maxMembers > 10) {
+      throw new Error("Max members must be an integer between 2 and 10.");
+    }
+
+    // Generate a unique 8-char uppercase alphanumeric invite code
+    let inviteCode = "";
+    for (let attempt = 0; attempt < 10; attempt++) {
+      const candidate = generateInviteCode(8);
+      const existing = await ctx.db
+        .query("rooms")
+        .withIndex("by_invite_code", (q) => q.eq("inviteCode", candidate))
+        .unique();
+      if (!existing) {
+        inviteCode = candidate;
+        break;
+      }
+    }
+    if (!inviteCode) {
+      throw new Error("Could not generate a unique invite code. Try again.");
+    }
+
+    const roomId = await ctx.db.insert("rooms", {
+      name: trimmedName,
+      inviteCode,
+      baseCurrency: args.baseCurrency,
+      usdToNgnRate: args.usdToNgnRate,
+      startsAt: args.startsAt,
+      endsAt: args.endsAt,
+      createdBy: user._id,
+      maxMembers,
+    });
+
+    await ctx.db.insert("roomMembers", {
+      roomId,
+      userId: user._id,
+      role: "owner",
+      joinedAt: Date.now(),
+    });
+
+    await ctx.db.insert("activityLog", {
+      roomId,
+      actorId: user._id,
+      type: "joined",
+      message: `${user.name} created the arena`,
+    });
+
+    return roomId;
+  },
+});
+
+export const joinRoom = mutation({
+  args: {
+    inviteCode: v.string(),
+  },
+  returns: v.id("rooms"),
+  handler: async (ctx, args) => {
+    const user = await getAuthenticatedUser(ctx);
+    const normalizedCode = args.inviteCode.trim().toUpperCase();
+
+    if (!normalizedCode) {
+      throw new Error("Please enter an invite code.");
+    }
+
+    const room = await ctx.db
+      .query("rooms")
+      .withIndex("by_invite_code", (q) => q.eq("inviteCode", normalizedCode))
+      .unique();
+
+    if (!room) {
+      throw new Error("No arena found with that invite code.");
+    }
+
+    // Idempotent check: already a member
+    const existingMembership = await ctx.db
+      .query("roomMembers")
+      .withIndex("by_room_and_user", (q) =>
+        q.eq("roomId", room._id).eq("userId", user._id)
+      )
+      .unique();
+
+    if (existingMembership) {
+      return room._id;
+    }
+
+    const members = await ctx.db
+      .query("roomMembers")
+      .withIndex("by_room", (q) => q.eq("roomId", room._id))
+      .collect();
+
+    const capacity = room.maxMembers ?? DEFAULT_MAX_MEMBERS;
+    if (members.length >= capacity) {
+      throw new Error(`This arena is full (${capacity} players max).`);
+    }
+
+    await ctx.db.insert("roomMembers", {
+      roomId: room._id,
+      userId: user._id,
+      role: "member",
+      joinedAt: Date.now(),
+    });
+
+    await ctx.db.insert("activityLog", {
+      roomId: room._id,
+      actorId: user._id,
+      type: "joined",
+      message: `${user.name} entered the arena`,
+    });
+
+    return room._id;
+  },
+});
+
+export const getRoomPreviewByCode = query({
+  args: {
+    inviteCode: v.string(),
+  },
+  handler: async (ctx, args) => {
+    const normalizedCode = args.inviteCode.trim().toUpperCase();
+    if (!normalizedCode) {
+      return null;
+    }
+
+    const room = await ctx.db
+      .query("rooms")
+      .withIndex("by_invite_code", (q) => q.eq("inviteCode", normalizedCode))
+      .unique();
+
+    if (!room) {
+      return null;
+    }
+
+    const members = await ctx.db
+      .query("roomMembers")
+      .withIndex("by_room", (q) => q.eq("roomId", room._id))
+      .collect();
+
+    return {
+      roomId: room._id,
+      name: room.name,
+      inviteCode: room.inviteCode,
+      baseCurrency: room.baseCurrency,
+      usdToNgnRate: room.usdToNgnRate,
+      startsAt: room.startsAt,
+      endsAt: room.endsAt,
+      memberCount: members.length,
+      maxMembers: room.maxMembers ?? DEFAULT_MAX_MEMBERS,
+    };
+  },
+});
+
+export const listMyRooms = query({
+  args: {},
+  handler: async (ctx) => {
+    const identity = await ctx.auth.getUserIdentity();
+    if (!identity) {
+      throw new Error("Unauthenticated");
+    }
+
+    const user = await ctx.db
+      .query("users")
+      .withIndex("by_clerk_id", (q) => q.eq("clerkId", identity.subject))
+      .unique();
+
+    // User sync may still be in flight on first mount
+    if (!user) {
+      return [];
+    }
+
+    const memberships = await ctx.db
+      .query("roomMembers")
+      .withIndex("by_user", (q) => q.eq("userId", user._id))
+      .collect();
+
+    const results = await Promise.all(
+      memberships.map(async (membership) => {
+        const room = await ctx.db.get(membership.roomId);
+        if (!room) return null;
+
+        const [members, entries] = await Promise.all([
+          ctx.db
+            .query("roomMembers")
+            .withIndex("by_room", (q) => q.eq("roomId", room._id))
+            .collect(),
+          ctx.db
+            .query("entries")
+            .withIndex("by_room", (q) => q.eq("roomId", room._id))
+            .collect(),
+        ]);
+
+        const verifiedTotals = new Map<Id<"users">, number>();
+        for (const member of members) {
+          verifiedTotals.set(member.userId, 0);
+        }
+
+        let myPendingTotalMinor = 0;
+        let pendingQueueCount = 0;
+
+        for (const entry of entries) {
+          if (entry.status === "verified") {
+            verifiedTotals.set(
+              entry.userId,
+              (verifiedTotals.get(entry.userId) ?? 0) +
+                entry.normalizedAmountMinor
+            );
+          } else if (entry.status === "pending") {
+            pendingQueueCount += 1;
+            if (entry.userId === user._id) {
+              myPendingTotalMinor += entry.normalizedAmountMinor;
+            }
+          }
+        }
+
+        const myVerifiedTotalMinor = verifiedTotals.get(user._id) ?? 0;
+
+        // Rank = 1 + number of members strictly ahead on verified earnings
+        let rank = 1;
+        for (const [memberUserId, total] of verifiedTotals.entries()) {
+          if (memberUserId !== user._id && total > myVerifiedTotalMinor) {
+            rank += 1;
+          }
+        }
+
+        return {
+          _id: room._id,
+          name: room.name,
+          inviteCode: room.inviteCode,
+          baseCurrency: room.baseCurrency,
+          usdToNgnRate: room.usdToNgnRate,
+          startsAt: room.startsAt,
+          endsAt: room.endsAt,
+          role: membership.role,
+          memberCount: members.length,
+          maxMembers: room.maxMembers ?? DEFAULT_MAX_MEMBERS,
+          myVerifiedTotalMinor,
+          myPendingTotalMinor,
+          pendingQueueCount,
+          rank,
+          joinedAt: membership.joinedAt,
+        };
+      })
+    );
+
+    return results
+      .filter((item): item is NonNullable<typeof item> => item !== null)
+      .sort((a, b) => b.joinedAt - a.joinedAt);
+  },
+});
+
+export const updateFxRate = mutation({
+  args: {
+    roomId: v.id("rooms"),
+    usdToNgnRate: v.number(),
+  },
+  returns: v.null(),
+  handler: async (ctx, args) => {
+    const user = await getAuthenticatedUser(ctx);
+    const membership = await assertRoomMember(ctx, args.roomId, user._id);
+
+    if (membership.role !== "owner") {
+      throw new Error("Only the room owner can update the FX rate.");
+    }
+    if (!Number.isFinite(args.usdToNgnRate) || args.usdToNgnRate <= 0) {
+      throw new Error("FX rate must be a positive number.");
+    }
+
+    await ctx.db.patch(args.roomId, {
+      usdToNgnRate: args.usdToNgnRate,
+    });
+
+    return null;
+  },
+});
+
+export const getRoomDashboard = query({
+  args: {
+    roomId: v.id("rooms"),
+  },
+  handler: async (ctx, args) => {
+    const user = await getAuthenticatedUser(ctx);
+    const membership = await assertRoomMember(ctx, args.roomId, user._id);
+
+    const room = await ctx.db.get(args.roomId);
+    if (!room) {
+      throw new Error("Arena not found.");
+    }
+
+    const [rawMembers, rawEntriesDesc, verifiedEntriesAsc, rawActivity] =
+      await Promise.all([
+        ctx.db
+          .query("roomMembers")
+          .withIndex("by_room", (q) => q.eq("roomId", args.roomId))
+          .collect(),
+        ctx.db
+          .query("entries")
+          .withIndex("by_room", (q) => q.eq("roomId", args.roomId))
+          .order("desc")
+          .collect(),
+        ctx.db
+          .query("entries")
+          .withIndex("by_room_and_earned_at", (q) =>
+            q.eq("roomId", args.roomId)
+          )
+          .order("asc")
+          .collect(),
+        ctx.db
+          .query("activityLog")
+          .withIndex("by_room", (q) => q.eq("roomId", args.roomId))
+          .order("desc")
+          .take(30),
+      ]);
+
+    // Collect all referenced user IDs
+    const userIdSet = new Set<Id<"users">>();
+    for (const m of rawMembers) userIdSet.add(m.userId);
+    for (const e of rawEntriesDesc) {
+      userIdSet.add(e.userId);
+      if (e.reviewedBy) userIdSet.add(e.reviewedBy);
+    }
+    for (const a of rawActivity) userIdSet.add(a.actorId);
+
+    const userDocs = await Promise.all(
+      Array.from(userIdSet).map((id) => ctx.db.get(id))
+    );
+    const userMap = new Map(
+      userDocs
+        .filter((doc): doc is NonNullable<typeof doc> => doc !== null)
+        .map((doc) => [doc._id, doc])
+    );
+
+    // Aggregate per-member verified & pending totals
+    const memberStats = new Map<
+      Id<"users">,
+      { verifiedTotalMinor: number; pendingTotalMinor: number; verifiedCount: number }
+    >();
+    for (const m of rawMembers) {
+      memberStats.set(m.userId, {
+        verifiedTotalMinor: 0,
+        pendingTotalMinor: 0,
+        verifiedCount: 0,
+      });
+    }
+
+    for (const entry of rawEntriesDesc) {
+      const stat = memberStats.get(entry.userId);
+      if (!stat) continue;
+      if (entry.status === "verified") {
+        stat.verifiedTotalMinor += entry.normalizedAmountMinor;
+        stat.verifiedCount += 1;
+      } else if (entry.status === "pending") {
+        stat.pendingTotalMinor += entry.normalizedAmountMinor;
+      }
+    }
+
+    const sortedBase = rawMembers
+      .map((m) => {
+        const u = userMap.get(m.userId);
+        const stat = memberStats.get(m.userId) ?? {
+          verifiedTotalMinor: 0,
+          pendingTotalMinor: 0,
+          verifiedCount: 0,
+        };
+        return {
+          userId: m.userId,
+          name: u?.name ?? "Player",
+          avatarUrl: u?.avatarUrl,
+          role: m.role,
+          joinedAt: m.joinedAt,
+          verifiedTotalMinor: stat.verifiedTotalMinor,
+          pendingTotalMinor: stat.pendingTotalMinor,
+          verifiedCount: stat.verifiedCount,
+        };
+      })
+      .sort((a, b) => {
+        if (b.verifiedTotalMinor !== a.verifiedTotalMinor) {
+          return b.verifiedTotalMinor - a.verifiedTotalMinor;
+        }
+        return a.joinedAt - b.joinedAt;
+      });
+
+    const topTotal = sortedBase[0]?.verifiedTotalMinor ?? 0;
+    const secondTotal = sortedBase[1]?.verifiedTotalMinor ?? 0;
+
+    const members = sortedBase.map((m) => {
+      let rank = 1;
+      for (const other of sortedBase) {
+        if (other.verifiedTotalMinor > m.verifiedTotalMinor) {
+          rank += 1;
+        }
+      }
+
+      const isLeader = rank === 1 && m.verifiedTotalMinor > 0;
+      const leadGapMinor = isLeader
+        ? m.verifiedTotalMinor - secondTotal
+        : m.verifiedTotalMinor - topTotal;
+
+      let lapMultiplier: number | null = null;
+      if (isLeader && secondTotal > 0 && m.verifiedTotalMinor > secondTotal) {
+        lapMultiplier = Number((m.verifiedTotalMinor / secondTotal).toFixed(1));
+      } else if (
+        !isLeader &&
+        m.verifiedTotalMinor > 0 &&
+        topTotal > m.verifiedTotalMinor
+      ) {
+        lapMultiplier = Number((topTotal / m.verifiedTotalMinor).toFixed(1));
+      }
+
+      return {
+        ...m,
+        rank,
+        leadGapMinor,
+        lapMultiplier,
+      };
+    });
+
+    // Enrich entries
+    const entries = rawEntriesDesc.map((entry) => {
+      const author = userMap.get(entry.userId);
+      const reviewer = entry.reviewedBy
+        ? userMap.get(entry.reviewedBy)
+        : undefined;
+      return {
+        _id: entry._id,
+        _creationTime: entry._creationTime,
+        roomId: entry.roomId,
+        userId: entry.userId,
+        title: entry.title,
+        category: entry.category,
+        originalAmountMinor: entry.originalAmountMinor,
+        currency: entry.currency,
+        normalizedAmountMinor: entry.normalizedAmountMinor,
+        fxRateUsed: entry.fxRateUsed,
+        earnedAt: entry.earnedAt,
+        status: entry.status,
+        reviewedAt: entry.reviewedAt,
+        disputeReason: entry.disputeReason,
+        authorName: author?.name ?? "Unknown",
+        authorAvatarUrl: author?.avatarUrl,
+        reviewerName: reviewer?.name,
+      };
+    });
+
+    const pendingQueue = entries.filter((e) => e.status === "pending");
+
+    // Build cumulative race chart series from verified entries ordered by earnedAt asc
+    const runningTotals: Record<string, number> = {};
+    for (const m of members) {
+      runningTotals[m.userId] = 0;
+    }
+
+    const byDay = new Map<
+      string,
+      { date: string; timestamp: number; totals: Record<string, number> }
+    >();
+
+    for (const entry of verifiedEntriesAsc) {
+      if (entry.status !== "verified") continue;
+      if (runningTotals[entry.userId] === undefined) {
+        runningTotals[entry.userId] = 0;
+      }
+      runningTotals[entry.userId] += entry.normalizedAmountMinor;
+
+      const d = new Date(entry.earnedAt);
+      const dayKey = `${d.getUTCFullYear()}-${String(
+        d.getUTCMonth() + 1
+      ).padStart(2, "0")}-${String(d.getUTCDate()).padStart(2, "0")}`;
+
+      byDay.set(dayKey, {
+        date: dayKey,
+        timestamp: entry.earnedAt,
+        totals: { ...runningTotals },
+      });
+    }
+
+    const chartSeries = Array.from(byDay.values());
+
+    const activity = rawActivity.map((item) => ({
+      _id: item._id,
+      _creationTime: item._creationTime,
+      type: item.type,
+      message: item.message,
+      actorName: userMap.get(item.actorId)?.name ?? "Player",
+    }));
+
+    return {
+      currentUserId: user._id,
+      currentUserRole: membership.role,
+      room: {
+        _id: room._id,
+        name: room.name,
+        inviteCode: room.inviteCode,
+        baseCurrency: room.baseCurrency,
+        usdToNgnRate: room.usdToNgnRate,
+        startsAt: room.startsAt,
+        endsAt: room.endsAt,
+        maxMembers: room.maxMembers ?? DEFAULT_MAX_MEMBERS,
+      },
+      members,
+      pendingQueue,
+      entries,
+      chartSeries,
+      activity,
+    };
+  },
+});

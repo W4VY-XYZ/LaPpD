@@ -1,0 +1,148 @@
+import { Resend } from "@convex-dev/resend";
+import { v } from "convex/values";
+import { components } from "./_generated/api";
+import { env, internalMutation } from "./_generated/server";
+
+const resend = new Resend(components.resend, {
+  testMode: env.RESEND_TEST_MODE !== "false",
+});
+
+const DEFAULT_FROM_ADDRESS = "Lappd <lappd@w4vy.xyz>";
+
+function getFromAddress(): string {
+  return env.RESEND_FROM_EMAIL?.trim() || DEFAULT_FROM_ADDRESS;
+}
+
+function escapeHtml(value: string): string {
+  return value
+    .replace(/&/g, "&amp;")
+    .replace(/</g, "&lt;")
+    .replace(/>/g, "&gt;")
+    .replace(/"/g, "&quot;")
+    .replace(/'/g, "&#39;");
+}
+
+function getAppBaseUrl(): string {
+  return (env.APP_URL ?? "http://localhost:3000").replace(/\/$/, "");
+}
+
+export const sendOvertakeEmail = internalMutation({
+  args: {
+    to: v.string(),
+    recipientName: v.string(),
+    newLeaderName: v.string(),
+    entryAmountFormatted: v.string(),
+    gapFormatted: v.string(),
+    roomName: v.string(),
+    roomId: v.id("rooms"),
+  },
+  returns: v.null(),
+  handler: async (ctx, args) => {
+    if (!args.to) return null;
+
+    const roomUrl = `${getAppBaseUrl()}/room/${args.roomId}`;
+    const subject = `${args.newLeaderName} just took #1 in ${args.roomName}`;
+    const text = [
+      `Hey ${args.recipientName},`,
+      "",
+      `${args.newLeaderName} just logged ${args.entryAmountFormatted} and took #1 in ${args.roomName}. You are now trailing by ${args.gapFormatted}.`,
+      "",
+      `Open the arena to inspect the standings and log your next verified receipt: ${roomUrl}`,
+    ].join("\n");
+
+    const html = `
+      <div style="background:#09090B;color:#F4F4F5;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,sans-serif;padding:32px 20px;">
+        <div style="max-width:520px;margin:0 auto;background:#111114;border:1px solid #27272A;border-radius:16px;padding:28px;">
+          <p style="margin:0 0 12px;font-size:11px;letter-spacing:0.18em;text-transform:uppercase;color:#6366F1;font-family:monospace;">LAPPD ARENA ALERT</p>
+          <h1 style="margin:0 0 14px;font-size:20px;font-weight:600;color:#F4F4F5;">You were just overtaken for #1</h1>
+          <p style="margin:0 0 20px;font-size:14px;line-height:1.6;color:#A1A1AA;">
+            <strong style="color:#F4F4F5;">${escapeHtml(args.newLeaderName)}</strong> just logged
+            <strong style="color:#10B981;font-family:monospace;">${escapeHtml(args.entryAmountFormatted)}</strong>
+            and took #1 in <strong style="color:#F4F4F5;">${escapeHtml(args.roomName)}</strong>.
+            You are now trailing by <strong style="color:#F43F5E;font-family:monospace;">${escapeHtml(args.gapFormatted)}</strong>.
+          </p>
+          <a href="${escapeHtml(roomUrl)}" style="display:inline-block;background:#6366F1;color:#FFFFFF;text-decoration:none;font-size:13px;font-weight:500;padding:11px 18px;border-radius:10px;">
+            View Live Standings
+          </a>
+        </div>
+      </div>
+    `;
+
+    try {
+      await resend.sendEmail(ctx, {
+        from: getFromAddress(),
+        to: args.to,
+        subject,
+        html,
+        text,
+      });
+    } catch (err) {
+      console.error("Failed to enqueue overtake email:", err);
+    }
+
+    return null;
+  },
+});
+
+export const sendDisputeEmail = internalMutation({
+  args: {
+    to: v.string(),
+    recipientName: v.string(),
+    reviewerName: v.string(),
+    entryTitle: v.string(),
+    entryAmountFormatted: v.string(),
+    disputeReason: v.string(),
+    roomName: v.string(),
+    roomId: v.id("rooms"),
+  },
+  returns: v.null(),
+  handler: async (ctx, args) => {
+    if (!args.to) return null;
+
+    const roomUrl = `${getAppBaseUrl()}/room/${args.roomId}`;
+    const subject = `Cap called on "${args.entryTitle}" in ${args.roomName}`;
+    const text = [
+      `Hey ${args.recipientName},`,
+      "",
+      `${args.reviewerName} called cap on your ${args.entryAmountFormatted} entry "${args.entryTitle}" in ${args.roomName}.`,
+      `Reason: ${args.disputeReason}`,
+      "",
+      `Open the arena to review, delete, or re-submit with clearer proof: ${roomUrl}`,
+    ].join("\n");
+
+    const html = `
+      <div style="background:#09090B;color:#F4F4F5;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,sans-serif;padding:32px 20px;">
+        <div style="max-width:520px;margin:0 auto;background:#111114;border:1px solid #27272A;border-radius:16px;padding:28px;">
+          <p style="margin:0 0 12px;font-size:11px;letter-spacing:0.18em;text-transform:uppercase;color:#F43F5E;font-family:monospace;">CAP CALLED</p>
+          <h1 style="margin:0 0 14px;font-size:20px;font-weight:600;color:#F4F4F5;">Your entry was disputed</h1>
+          <p style="margin:0 0 16px;font-size:14px;line-height:1.6;color:#A1A1AA;">
+            <strong style="color:#F4F4F5;">${escapeHtml(args.reviewerName)}</strong> called cap on your
+            <strong style="color:#F4F4F5;font-family:monospace;">${escapeHtml(args.entryAmountFormatted)}</strong>
+            entry <strong style="color:#F4F4F5;">"${escapeHtml(args.entryTitle)}"</strong> in ${escapeHtml(args.roomName)}.
+          </p>
+          <div style="background:#09090B;border:1px solid #3F3F46;border-radius:10px;padding:12px 14px;margin-bottom:20px;">
+            <p style="margin:0 0 4px;font-size:11px;text-transform:uppercase;letter-spacing:0.08em;color:#A1A1AA;">Reason</p>
+            <p style="margin:0;font-size:13px;color:#FDA4AF;">${escapeHtml(args.disputeReason)}</p>
+          </div>
+          <a href="${escapeHtml(roomUrl)}" style="display:inline-block;background:#6366F1;color:#FFFFFF;text-decoration:none;font-size:13px;font-weight:500;padding:11px 18px;border-radius:10px;">
+            Inspect Entry in Arena
+          </a>
+        </div>
+      </div>
+    `;
+
+    try {
+      await resend.sendEmail(ctx, {
+        from: getFromAddress(),
+        to: args.to,
+        subject,
+        html,
+        text,
+      });
+    } catch (err) {
+      console.error("Failed to enqueue dispute email:", err);
+    }
+
+    return null;
+  },
+});

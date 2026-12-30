@@ -1,0 +1,74 @@
+import { defineSchema, defineTable } from "convex/server";
+import { v } from "convex/values";
+
+export const currencyValidator = v.union(v.literal("NGN"), v.literal("USD"));
+export const entryStatusValidator = v.union(
+  v.literal("pending"),
+  v.literal("verified"),
+  v.literal("disputed")
+);
+
+export default defineSchema({
+  users: defineTable({
+    clerkId: v.string(),
+    name: v.string(),
+    email: v.string(),
+    avatarUrl: v.optional(v.string()),
+  }).index("by_clerk_id", ["clerkId"]),
+
+  rooms: defineTable({
+    name: v.string(),
+    inviteCode: v.string(),
+    baseCurrency: currencyValidator,
+    usdToNgnRate: v.number(),
+    startsAt: v.number(),
+    endsAt: v.number(),
+    createdBy: v.id("users"),
+    maxMembers: v.optional(v.number()),
+  }).index("by_invite_code", ["inviteCode"]),
+
+  roomMembers: defineTable({
+    roomId: v.id("rooms"),
+    userId: v.id("users"),
+    role: v.union(v.literal("owner"), v.literal("member")),
+    joinedAt: v.number(),
+  })
+    .index("by_room", ["roomId"])
+    .index("by_user", ["userId"])
+    .index("by_room_and_user", ["roomId", "userId"]),
+
+  entries: defineTable({
+    roomId: v.id("rooms"),
+    userId: v.id("users"),
+    title: v.string(),
+    category: v.string(),
+    originalAmountMinor: v.number(),
+    currency: currencyValidator,
+    normalizedAmountMinor: v.number(),
+    fxRateUsed: v.number(),
+    earnedAt: v.number(),
+    receiptStorageId: v.id("_storage"),
+    status: entryStatusValidator,
+    reviewedBy: v.optional(v.id("users")),
+    reviewedAt: v.optional(v.number()),
+    disputeReason: v.optional(v.string()),
+  })
+    .index("by_room", ["roomId"])
+    .index("by_room_and_status", ["roomId", "status"])
+    .index("by_room_and_user", ["roomId", "userId"])
+    .index("by_room_and_earned_at", ["roomId", "earnedAt"]),
+
+  activityLog: defineTable({
+    roomId: v.id("rooms"),
+    actorId: v.id("users"),
+    entryId: v.optional(v.id("entries")),
+    type: v.union(
+      v.literal("joined"),
+      v.literal("logged"),
+      v.literal("verified"),
+      v.literal("disputed"),
+      v.literal("overtake")
+    ),
+    message: v.string(),
+  }).index("by_room", ["roomId"]),
+});

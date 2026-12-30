@@ -1,0 +1,459 @@
+import { v } from "convex/values";
+import { internal } from "./_generated/api";
+import type { Id } from "./_generated/dataModel";
+import type { MutationCtx } from "./_generated/server";
+import { internalQuery, mutation, query } from "./_generated/server";
+import { assertRoomMember, getAuthenticatedUser } from "./lib/auth";
+import { currencyValidator } from "./schema";
+
+const ALLOWED_CATEGORIES = new Set([
+  "freelance",
+  "saas",
+  "design",
+  "content",
+  "consulting",
+  "other",
+]);
+
+function computeNormalizedAmount(
+  originalAmountMinor: number,
+  entryCurrency: "NGN" | "USD",
+  baseCurrency: "NGN" | "USD",
+  usdToNgnRate: number
+): { normalizedAmountMinor: number; fxRateUsed: number } {
+  if (entryCurrency === baseCurrency) {
+    return {
+      normalizedAmountMinor: originalAmountMinor,
+      fxRateUsed: 1,
+    };
+  }
+  if (entryCurrency === "USD" && baseCurrency === "NGN") {
+    return {
+      normalizedAmountMinor: Math.round(originalAmountMinor * usdToNgnRate),
+      fxRateUsed: usdToNgnRate,
+    };
+  }
+  return {
+    normalizedAmountMinor: Math.round(originalAmountMinor / usdToNgnRate),
+    fxRateUsed: usdToNgnRate,
+  };
+}
+
+function formatMinorForLog(amountMinor: number, currency: "NGN" | "USD"): string {
+  const major = amountMinor / 100;
+  const hasCents = Math.abs(amountMinor) % 100 !== 0;
+  if (currency === "NGN") {
+    const formatted = major.toLocaleString("en-NG", {
+      minimumFractionDigits: hasCents ? 2 : 0,
+      maximumFractionDigits: hasCents ? 2 : 0,
+    });
+    return `₦${formatted}`;
+  }
+  const formatted = major.toLocaleString("en-US", {
+    minimumFractionDigits: 2,
+    maximumFractionDigits: 2,
+  });
+  return `$${formatted}`;
+}
+
+async function computeRoomLeader(
+  ctx: MutationCtx,
+  roomId: Id<"rooms">
+): Promise<{ userId: Id<"users">; totalMinor: number } | null> {
+  const verifiedEntries = await ctx.db
+    .query("entries")
+    .withIndex("by_room_and_status", (q) =>
+      q.eq("roomId", roomId).eq("status", "verified")
+    )
+    .collect();
+
+  const totals = new Map<Id<"users">, number>();
+  for (const entry of verifiedEntries) {
+    totals.set(
+      entry.userId,
+      (totals.get(entry.userId) ?? 0) + entry.normalizedAmountMinor
+    );
+  }
+
+  let leader: { userId: Id<"users">; totalMinor: number } | null = null;
+  for (const [userId, totalMinor] of totals.entries()) {
+    if (totalMinor <= 0) continue;
+    if (!leader || totalMinor > leader.totalMinor) {
+      leader = { userId, totalMinor };
+    }
+  }
+
+  return leader;
+}
+
+export const generateReceiptUploadUrl = mutation({
+  args: {
+    roomId: v.id("rooms"),
+  },
+  returns: v.string(),
+  handler: async (ctx, args) => {
+    const user = await getAuthenticatedUser(ctx);
+    await assertRoomMember(ctx, args.roomId, user._id);
+    return await ctx.storage.generateUploadUrl();
+  },
+});
+
+export const createEntry = mutation({
+  args: {
+    roomId: v.id("rooms"),
+    title: v.string(),
+    category: v.string(),
+    originalAmountMinor: v.number(),
+    currency: currencyValidator,
+    earnedAt: v.number(),
+    receiptStorageId: v.id("_storage"),
+  },
+  returns: v.id("entries"),
+  handler: async (ctx, args) => {
+    const user = await getAuthenticatedUser(ctx);
+    await assertRoomMember(ctx, args.roomId, user._id);
+
+    const room = await ctx.db.get(args.roomId);
+    if (!room) {
+      throw new Error("Arena not found.");
+    }
+
+    const title = args.title.trim();
+    if (title.length < 2 || title.length > 120) {
+      throw new Error("Title must be between 2 and 120 characters.");
+    }
+
+    const category = args.category.trim().toLowerCase();
+    if (!ALLOWED_CATEGORIES.has(category)) {
+      throw new Error("Invalid category selected.");
+    }
+
+    if (
+      !Number.isInteger(args.originalAmountMinor) ||
+      args.originalAmountMinor <= 0
+    ) {
+      throw new Error("Amount must be a positive integer in minor units.");
+    }
+
+    if (!Number.isFinite(args.earnedAt) || args.earnedAt <= 0) {
+      throw new Error("Invalid earned date.");
+    }
+
+    const metadata = await ctx.db.system.get(args.receiptStorageId);
+    if (!metadata) {
+      throw new Error("Uploaded receipt could not be found.");
+    }
+
+    const { normalizedAmountMinor, fxRateUsed } = computeNormalizedAmount(
+      args.originalAmountMinor,
+      args.currency,
+      room.baseCurrency,
+      room.usdToNgnRate
+    );
+
+    const entryId = await ctx.db.insert("entries", {
+      roomId: args.roomId,
+      userId: user._id,
+      title,
+      category,
+      originalAmountMinor: args.originalAmountMinor,
+      currency: args.currency,
+      normalizedAmountMinor,
+      fxRateUsed,
+      earnedAt: args.earnedAt,
+      receiptStorageId: args.receiptStorageId,
+      status: "pending",
+    });
+
+    await ctx.db.insert("activityLog", {
+      roomId: args.roomId,
+      actorId: user._id,
+      entryId,
+      type: "logged",
+      message: `${user.name} logged ${formatMinorForLog(
+        normalizedAmountMinor,
+        room.baseCurrency
+      )} for "${title}" (pending verification)`,
+    });
+
+    return entryId;
+  },
+});
+
+export const reviewEntry = mutation({
+  args: {
+    entryId: v.id("entries"),
+    action: v.union(v.literal("verify"), v.literal("dispute")),
+    disputeReason: v.optional(v.string()),
+  },
+  returns: v.null(),
+  handler: async (ctx, args) => {
+    const reviewer = await getAuthenticatedUser(ctx);
+    const entry = await ctx.db.get(args.entryId);
+    if (!entry) {
+      throw new Error("Entry not found.");
+    }
+
+    await assertRoomMember(ctx, entry.roomId, reviewer._id);
+
+    if (reviewer._id === entry.userId) {
+      throw new Error("You cannot verify or dispute your own entry.");
+    }
+
+    const room = await ctx.db.get(entry.roomId);
+    if (!room) {
+      throw new Error("Arena not found.");
+    }
+
+    const author = await ctx.db.get(entry.userId);
+    const authorName = author?.name ?? "A player";
+
+    if (args.action === "verify") {
+      const previousLeader = await computeRoomLeader(ctx, entry.roomId);
+
+      await ctx.db.patch(entry._id, {
+        status: "verified",
+        reviewedBy: reviewer._id,
+        reviewedAt: Date.now(),
+        disputeReason: undefined,
+      });
+
+      await ctx.db.insert("activityLog", {
+        roomId: entry.roomId,
+        actorId: reviewer._id,
+        entryId: entry._id,
+        type: "verified",
+        message: `${reviewer.name} verified ${authorName}'s ${formatMinorForLog(
+          entry.normalizedAmountMinor,
+          room.baseCurrency
+        )} entry "${entry.title}"`,
+      });
+
+      const newLeader = await computeRoomLeader(ctx, entry.roomId);
+      if (
+        previousLeader &&
+        newLeader &&
+        newLeader.userId !== previousLeader.userId &&
+        newLeader.totalMinor > previousLeader.totalMinor
+      ) {
+        const [newLeaderDoc, previousLeaderDoc] = await Promise.all([
+          ctx.db.get(newLeader.userId),
+          ctx.db.get(previousLeader.userId),
+        ]);
+        const gapMinor = newLeader.totalMinor - previousLeader.totalMinor;
+
+        await ctx.db.insert("activityLog", {
+          roomId: entry.roomId,
+          actorId: newLeader.userId,
+          entryId: entry._id,
+          type: "overtake",
+          message: `${newLeaderDoc?.name ?? "A player"} overtook ${
+            previousLeaderDoc?.name ?? "the leader"
+          } for #1 by ${formatMinorForLog(gapMinor, room.baseCurrency)}`,
+        });
+
+        if (previousLeaderDoc?.email) {
+          await ctx.scheduler.runAfter(0, internal.emails.sendOvertakeEmail, {
+            to: previousLeaderDoc.email,
+            recipientName: previousLeaderDoc.name,
+            newLeaderName: newLeaderDoc?.name ?? "A rival",
+            entryAmountFormatted: formatMinorForLog(
+              entry.normalizedAmountMinor,
+              room.baseCurrency
+            ),
+            gapFormatted: formatMinorForLog(gapMinor, room.baseCurrency),
+            roomName: room.name,
+            roomId: room._id,
+          });
+        }
+      }
+
+      return null;
+    }
+
+    // action === "dispute"
+    const trimmedReason = (args.disputeReason ?? "").trim();
+    if (trimmedReason.length < 3) {
+      throw new Error(
+        "Please provide a dispute reason of at least 3 characters."
+      );
+    }
+
+    await ctx.db.patch(entry._id, {
+      status: "disputed",
+      reviewedBy: reviewer._id,
+      reviewedAt: Date.now(),
+      disputeReason: trimmedReason,
+    });
+
+    await ctx.db.insert("activityLog", {
+      roomId: entry.roomId,
+      actorId: reviewer._id,
+      entryId: entry._id,
+      type: "disputed",
+      message: `${reviewer.name} called cap on ${authorName}'s "${entry.title}": ${trimmedReason}`,
+    });
+
+    if (author?.email) {
+      await ctx.scheduler.runAfter(0, internal.emails.sendDisputeEmail, {
+        to: author.email,
+        recipientName: author.name,
+        reviewerName: reviewer.name,
+        entryTitle: entry.title,
+        entryAmountFormatted: formatMinorForLog(
+          entry.normalizedAmountMinor,
+          room.baseCurrency
+        ),
+        disputeReason: trimmedReason,
+        roomName: room.name,
+        roomId: room._id,
+      });
+    }
+
+    return null;
+  },
+});
+
+export const deleteEntry = mutation({
+  args: {
+    entryId: v.id("entries"),
+  },
+  returns: v.null(),
+  handler: async (ctx, args) => {
+    const user = await getAuthenticatedUser(ctx);
+    const entry = await ctx.db.get(args.entryId);
+    if (!entry) {
+      throw new Error("Entry not found.");
+    }
+
+    await assertRoomMember(ctx, entry.roomId, user._id);
+
+    if (entry.userId !== user._id) {
+      throw new Error("Only the entry author can delete this entry.");
+    }
+
+    if (entry.status !== "pending" && entry.status !== "disputed") {
+      throw new Error("Verified entries cannot be deleted.");
+    }
+
+    await ctx.storage.delete(entry.receiptStorageId);
+    await ctx.db.delete(entry._id);
+
+    return null;
+  },
+});
+
+export const getAuthorizedReceiptStorageId = internalQuery({
+  args: {
+    entryId: v.id("entries"),
+    clerkId: v.string(),
+  },
+  returns: v.union(v.id("_storage"), v.null()),
+  handler: async (ctx, args) => {
+    const entry = await ctx.db.get(args.entryId);
+    if (!entry) {
+      return null;
+    }
+
+    const user = await ctx.db
+      .query("users")
+      .withIndex("by_clerk_id", (q) => q.eq("clerkId", args.clerkId))
+      .unique();
+
+    if (!user) {
+      return null;
+    }
+
+    const membership = await ctx.db
+      .query("roomMembers")
+      .withIndex("by_room_and_user", (q) =>
+        q.eq("roomId", entry.roomId).eq("userId", user._id)
+      )
+      .unique();
+
+    if (!membership) {
+      return null;
+    }
+
+    return entry.receiptStorageId;
+  },
+});
+
+export const listRoomEntries = query({
+  args: {
+    roomId: v.id("rooms"),
+  },
+  handler: async (ctx, args) => {
+    const user = await getAuthenticatedUser(ctx);
+    const membership = await assertRoomMember(ctx, args.roomId, user._id);
+    const room = await ctx.db.get(args.roomId);
+    if (!room) {
+      throw new Error("Arena not found.");
+    }
+
+    const rawEntries = await ctx.db
+      .query("entries")
+      .withIndex("by_room", (q) => q.eq("roomId", args.roomId))
+      .order("desc")
+      .collect();
+
+    const userIds = new Set<Id<"users">>();
+    for (const entry of rawEntries) {
+      userIds.add(entry.userId);
+      if (entry.reviewedBy) {
+        userIds.add(entry.reviewedBy);
+      }
+    }
+
+    const userDocs = await Promise.all(
+      Array.from(userIds).map((id) => ctx.db.get(id))
+    );
+    const userMap = new Map(
+      userDocs
+        .filter((doc): doc is NonNullable<typeof doc> => doc !== null)
+        .map((doc) => [doc._id, doc])
+    );
+
+    const entries = rawEntries.map((entry) => {
+      const author = userMap.get(entry.userId);
+      const reviewer = entry.reviewedBy
+        ? userMap.get(entry.reviewedBy)
+        : undefined;
+
+      return {
+        _id: entry._id,
+        _creationTime: entry._creationTime,
+        roomId: entry.roomId,
+        userId: entry.userId,
+        title: entry.title,
+        category: entry.category,
+        originalAmountMinor: entry.originalAmountMinor,
+        currency: entry.currency,
+        normalizedAmountMinor: entry.normalizedAmountMinor,
+        fxRateUsed: entry.fxRateUsed,
+        earnedAt: entry.earnedAt,
+        status: entry.status,
+        reviewedAt: entry.reviewedAt,
+        disputeReason: entry.disputeReason,
+        authorName: author?.name ?? "Unknown",
+        authorAvatarUrl: author?.avatarUrl,
+        reviewerName: reviewer?.name,
+      };
+    });
+
+    return {
+      currentUserId: user._id,
+      currentUserRole: membership.role,
+      room: {
+        _id: room._id,
+        name: room.name,
+        inviteCode: room.inviteCode,
+        baseCurrency: room.baseCurrency,
+        usdToNgnRate: room.usdToNgnRate,
+        startsAt: room.startsAt,
+        endsAt: room.endsAt,
+      },
+      entries,
+    };
+  },
+});
