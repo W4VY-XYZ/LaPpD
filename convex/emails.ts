@@ -7,10 +7,14 @@ const resend = new Resend(components.resend, {
   testMode: env.RESEND_TEST_MODE !== "false",
 });
 
-const DEFAULT_FROM_ADDRESS = "Lappd <lappd@w4vy.xyz>";
+const DEFAULT_FROM_ADDRESS = "LaPpD <notifications@lappd.w4vy.xyz>";
 
 function getFromAddress(): string {
   return env.RESEND_FROM_EMAIL?.trim() || DEFAULT_FROM_ADDRESS;
+}
+
+function getLogoUrl(): string {
+  return `${getAppBaseUrl()}/lappd-logo.png`;
 }
 
 function escapeHtml(value: string): string {
@@ -53,7 +57,11 @@ export const sendOvertakeEmail = internalMutation({
     const html = `
       <div style="background:#09090B;color:#F4F4F5;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,sans-serif;padding:32px 20px;">
         <div style="max-width:520px;margin:0 auto;background:#111114;border:1px solid #27272A;border-radius:16px;padding:28px;">
-          <p style="margin:0 0 12px;font-size:11px;letter-spacing:0.18em;text-transform:uppercase;color:#6366F1;font-family:monospace;">LAPPD ARENA ALERT</p>
+          <div style="margin:0 0 18px;display:flex;align-items:center;">
+            <img src="${escapeHtml(getLogoUrl())}" width="28" height="28" alt="LaPpD" style="display:inline-block;border-radius:7px;vertical-align:middle;margin-right:10px;" />
+            <span style="font-size:13px;font-weight:600;letter-spacing:0.12em;color:#F4F4F5;vertical-align:middle;">LaPpD</span>
+          </div>
+          <p style="margin:0 0 12px;font-size:11px;letter-spacing:0.18em;text-transform:uppercase;color:#6366F1;font-family:monospace;">ARENA ALERT</p>
           <h1 style="margin:0 0 14px;font-size:20px;font-weight:600;color:#F4F4F5;">You were just overtaken for #1</h1>
           <p style="margin:0 0 20px;font-size:14px;line-height:1.6;color:#A1A1AA;">
             <strong style="color:#F4F4F5;">${escapeHtml(args.newLeaderName)}</strong> just logged
@@ -113,6 +121,10 @@ export const sendDisputeEmail = internalMutation({
     const html = `
       <div style="background:#09090B;color:#F4F4F5;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,sans-serif;padding:32px 20px;">
         <div style="max-width:520px;margin:0 auto;background:#111114;border:1px solid #27272A;border-radius:16px;padding:28px;">
+          <div style="margin:0 0 18px;display:flex;align-items:center;">
+            <img src="${escapeHtml(getLogoUrl())}" width="28" height="28" alt="LaPpD" style="display:inline-block;border-radius:7px;vertical-align:middle;margin-right:10px;" />
+            <span style="font-size:13px;font-weight:600;letter-spacing:0.12em;color:#F4F4F5;vertical-align:middle;">LaPpD</span>
+          </div>
           <p style="margin:0 0 12px;font-size:11px;letter-spacing:0.18em;text-transform:uppercase;color:#F43F5E;font-family:monospace;">CAP CALLED</p>
           <h1 style="margin:0 0 14px;font-size:20px;font-weight:600;color:#F4F4F5;">Your entry was disputed</h1>
           <p style="margin:0 0 16px;font-size:14px;line-height:1.6;color:#A1A1AA;">
