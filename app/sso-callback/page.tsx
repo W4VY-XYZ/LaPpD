@@ -1,26 +1,38 @@
 "use client";
 
 import { useEffect, useRef } from "react";
-import { useClerk } from "@clerk/nextjs";
+import { useAuth, useClerk } from "@clerk/nextjs";
 import { Loader2 } from "lucide-react";
 
 export default function SSOCallbackPage() {
+  const { isLoaded } = useAuth();
   const clerk = useClerk();
   const startedRef = useRef(false);
 
   useEffect(() => {
-    if (!clerk.loaded || startedRef.current) return;
+    if (!isLoaded || !clerk.loaded || startedRef.current) return;
     startedRef.current = true;
 
     async function completeOAuth() {
+      let navigated = false;
+      const navigate = async (to: string) => {
+        navigated = true;
+        window.location.replace(to);
+      };
+
       try {
-        await clerk.handleRedirectCallback({
-          signInForceRedirectUrl: "/dashboard",
-          signUpForceRedirectUrl: "/dashboard",
-          signInFallbackRedirectUrl: "/dashboard",
-          signUpFallbackRedirectUrl: "/dashboard",
-          continueSignUpUrl: "/sign-up?oauth=continue",
-        });
+        await clerk.handleRedirectCallback(
+          {
+            signInForceRedirectUrl: "/dashboard",
+            signUpForceRedirectUrl: "/dashboard",
+            signInFallbackRedirectUrl: "/dashboard",
+            signUpFallbackRedirectUrl: "/dashboard",
+            continueSignUpUrl: "/sign-up?oauth=continue",
+          },
+          navigate
+        );
+
+        if (navigated) return;
 
         // 1. Session activated -> go straight to dashboard
         if (clerk.session) {
@@ -41,6 +53,7 @@ export default function SSOCallbackPage() {
         // 3. OAuth was canceled or did not complete -> invalidate and return cleanly
         window.location.replace("/sign-up?oauth=failed");
       } catch {
+        if (navigated) return;
         if (clerk.session) {
           window.location.replace("/dashboard");
         } else {
@@ -50,7 +63,7 @@ export default function SSOCallbackPage() {
     }
 
     void completeOAuth();
-  }, [clerk]);
+  }, [isLoaded, clerk]);
 
   return (
     <div className="min-h-screen flex flex-col items-center justify-center gap-3 bg-background text-muted-foreground">
