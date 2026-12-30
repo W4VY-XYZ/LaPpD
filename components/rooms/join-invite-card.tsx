@@ -152,9 +152,17 @@ export function JoinInviteCard({ inviteCode }: JoinInviteCardProps) {
                     <span>Leaderboard Currency & FX</span>
                   </p>
                   <p className="mt-1 font-mono tabular-nums text-xs font-medium text-foreground">
-                    {preview.baseCurrency} · 1 USD ={" "}
-                    {new Intl.NumberFormat("en-NG").format(preview.usdToNgnRate)}{" "}
-                    NGN
+                    {preview.baseCurrency}
+                    {preview.baseCurrency !== "USD" && (
+                      <>
+                        {" "}
+                        · 1 USD ={" "}
+                        {new Intl.NumberFormat("en-US").format(
+                          preview.usdToNgnRate
+                        )}{" "}
+                        {preview.baseCurrency}
+                      </>
+                    )}
                   </p>
                 </div>
               </div>

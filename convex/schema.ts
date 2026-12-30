@@ -1,7 +1,7 @@
 import { defineSchema, defineTable } from "convex/server";
 import { v } from "convex/values";
 
-export const currencyValidator = v.union(v.literal("NGN"), v.literal("USD"));
+export const currencyValidator = v.string();
 export const entryStatusValidator = v.union(
   v.literal("pending"),
   v.literal("verified"),

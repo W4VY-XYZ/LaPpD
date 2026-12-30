@@ -1,6 +1,13 @@
 "use client";
 
-import { useEffect, useRef, useState, type ChangeEvent, type DragEvent, type FormEvent } from "react";
+import {
+  useEffect,
+  useRef,
+  useState,
+  type ChangeEvent,
+  type DragEvent,
+  type FormEvent,
+} from "react";
 import { useMutation } from "convex/react";
 import { AnimatePresence, motion } from "motion/react";
 import {
@@ -13,10 +20,13 @@ import {
 } from "lucide-react";
 import { api } from "@/convex/_generated/api";
 import type { Id } from "@/convex/_generated/dataModel";
+import { CurrencyPicker } from "@/components/ui/currency-picker";
+import { useDetectedCurrency } from "@/hooks/use-detected-currency";
 import {
   ENTRY_CATEGORIES,
   formatMinorCurrency,
-  normalizeMinorAmount,
+  getDefaultExchangeRate,
+  normalizeMinorAmountWithRate,
   parseMajorToMinor,
   type CurrencyCode,
   type EntryCategory,
@@ -56,6 +66,7 @@ export function LogEarningsModal({
     api.entries.generateReceiptUploadUrl
   );
   const createEntry = useMutation(api.entries.createEntry);
+  const { currencyCode: detectedCurrency } = useDetectedCurrency();
 
   const fileInputRef = useRef<HTMLInputElement | null>(null);
 
@@ -63,6 +74,7 @@ export function LogEarningsModal({
   const [category, setCategory] = useState<EntryCategory>("freelance");
   const [amountInput, setAmountInput] = useState("");
   const [currency, setCurrency] = useState<CurrencyCode>(baseCurrency);
+  const [fxRateInput, setFxRateInput] = useState("1");
   const [earnedDate, setEarnedDate] = useState(getTodayIso());
   const [file, setFile] = useState<File | null>(null);
   const [previewUrl, setPreviewUrl] = useState<string | null>(null);
@@ -72,6 +84,7 @@ export function LogEarningsModal({
 
   useEffect(() => {
     setCurrency(baseCurrency);
+    setFxRateInput("1");
   }, [baseCurrency]);
 
   useEffect(() => {
@@ -84,10 +97,29 @@ export function LogEarningsModal({
     return () => URL.revokeObjectURL(url);
   }, [file]);
 
+  const handleCurrencyChange = (nextCurrency: string) => {
+    setCurrency(nextCurrency);
+    const defaultRate = getDefaultExchangeRate(
+      nextCurrency,
+      baseCurrency,
+      usdToNgnRate
+    );
+    setFxRateInput(String(defaultRate));
+  };
+
   const parsedMinor = parseMajorToMinor(amountInput);
+  const parsedRate =
+    currency.toUpperCase() === baseCurrency.toUpperCase()
+      ? 1
+      : Number(fxRateInput);
   const normalizedPreviewMinor =
-    parsedMinor !== null
-      ? normalizeMinorAmount(parsedMinor, currency, baseCurrency, usdToNgnRate)
+    parsedMinor !== null && Number.isFinite(parsedRate) && parsedRate > 0
+      ? normalizeMinorAmountWithRate(
+          parsedMinor,
+          currency,
+          baseCurrency,
+          parsedRate
+        )
       : null;
 
   const validateAndSetFile = (candidate: File | null) => {
@@ -119,6 +151,7 @@ export function LogEarningsModal({
     setCategory("freelance");
     setAmountInput("");
     setCurrency(baseCurrency);
+    setFxRateInput("1");
     setEarnedDate(getTodayIso());
     setFile(null);
     setError(null);
@@ -130,6 +163,10 @@ export function LogEarningsModal({
 
     if (parsedMinor === null) {
       setError("Enter a valid positive amount (up to 2 decimal places).");
+      return;
+    }
+    if (!Number.isFinite(parsedRate) || parsedRate <= 0) {
+      setError("Enter a valid positive FX conversion rate.");
       return;
     }
     if (!file) {
@@ -166,6 +203,10 @@ export function LogEarningsModal({
         category,
         originalAmountMinor: parsedMinor,
         currency,
+        fxRateOverride:
+          currency.toUpperCase() === baseCurrency.toUpperCase()
+            ? undefined
+            : parsedRate,
         earnedAt,
         receiptStorageId: storageId,
       });
@@ -283,7 +324,7 @@ export function LogEarningsModal({
                 </div>
               </div>
 
-              <div className="grid grid-cols-[1fr_auto] gap-3 items-end">
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 items-end">
                 <div className="space-y-1.5">
                   <label
                     htmlFor="entry-amount"
@@ -298,8 +339,8 @@ export function LogEarningsModal({
                     required
                     value={amountInput}
                     onChange={(e) => setAmountInput(e.target.value)}
-                    placeholder={currency === "NGN" ? "150000" : "250.00"}
-                    className="w-full h-11 rounded-xl border border-border bg-background px-3.5 text-sm font-mono tabular-nums text-foreground placeholder:text-muted-foreground/50 focus:outline-none focus:ring-2 focus:ring-primary/50 focus:border-primary transition-all"
+                    placeholder={currency === "USD" ? "250.00" : "150000"}
+                    className="w-full h-10 rounded-xl border border-border bg-background px-3.5 text-sm font-mono tabular-nums text-foreground placeholder:text-muted-foreground/50 focus:outline-none focus:ring-2 focus:ring-primary/50 focus:border-primary transition-all"
                   />
                 </div>
 
@@ -307,36 +348,52 @@ export function LogEarningsModal({
                   <span className="block text-xs font-medium text-muted-foreground">
                     Currency
                   </span>
-                  <div className="grid grid-cols-2 rounded-xl border border-border bg-background p-1 h-11">
-                    {(["NGN", "USD"] as const).map((curr) => (
-                      <button
-                        key={curr}
-                        type="button"
-                        onClick={() => setCurrency(curr)}
-                        className={`px-3 rounded-lg text-xs font-mono font-medium transition-colors ${
-                          currency === curr
-                            ? "bg-[#6366F1] text-white"
-                            : "text-muted-foreground hover:text-foreground"
-                        }`}
-                      >
-                        {curr}
-                      </button>
-                    ))}
-                  </div>
+                  <CurrencyPicker
+                    value={currency}
+                    onChange={handleCurrencyChange}
+                    suggestedCodes={[baseCurrency, detectedCurrency, "USD"]}
+                  />
                 </div>
               </div>
 
-              {normalizedPreviewMinor !== null && currency !== baseCurrency && (
-                <div className="flex items-center justify-between rounded-xl border border-border bg-background px-3.5 py-2.5 text-xs">
-                  <span className="text-muted-foreground">
-                    Normalized at 1 USD ={" "}
-                    <span className="font-mono tabular-nums text-foreground">
-                      {new Intl.NumberFormat("en-NG").format(usdToNgnRate)} NGN
-                    </span>
-                  </span>
-                  <span className="font-mono tabular-nums font-medium text-[#10B981]">
-                    {formatMinorCurrency(normalizedPreviewMinor, baseCurrency)}
-                  </span>
+              {currency.toUpperCase() !== baseCurrency.toUpperCase() && (
+                <div className="space-y-2 rounded-xl border border-border bg-background p-3.5 text-xs">
+                  <div className="flex items-center justify-between gap-3">
+                    <label
+                      htmlFor="entry-fx"
+                      className="text-muted-foreground shrink-0"
+                    >
+                      Rate: 1 {currency} =
+                    </label>
+                    <div className="flex items-center gap-1.5">
+                      <input
+                        id="entry-fx"
+                        type="number"
+                        min="0.000001"
+                        step="any"
+                        required
+                        value={fxRateInput}
+                        onChange={(e) => setFxRateInput(e.target.value)}
+                        className="w-24 h-8 rounded-lg border border-border bg-card px-2 text-right font-mono tabular-nums text-xs text-foreground focus:outline-none focus:ring-2 focus:ring-primary/50"
+                      />
+                      <span className="font-mono text-muted-foreground">
+                        {baseCurrency}
+                      </span>
+                    </div>
+                  </div>
+                  {normalizedPreviewMinor !== null && (
+                    <div className="flex items-center justify-between border-t border-border/80 pt-2">
+                      <span className="text-muted-foreground">
+                        Normalized total ({baseCurrency})
+                      </span>
+                      <span className="font-mono tabular-nums font-medium text-[#10B981]">
+                        {formatMinorCurrency(
+                          normalizedPreviewMinor,
+                          baseCurrency
+                        )}
+                      </span>
+                    </div>
+                  )}
                 </div>
               )}
 

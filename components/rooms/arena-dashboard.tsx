@@ -149,7 +149,7 @@ function ArenaContent({ roomId }: { roomId: Id<"rooms"> }) {
               {members.length}/{room.maxMembers} players
             </span>
 
-            {editingFx ? (
+            {room.baseCurrency !== "USD" && (editingFx ? (
               <form
                 onSubmit={handleSaveFx}
                 className="inline-flex items-center gap-1.5 rounded-lg border border-[#6366F1]/50 bg-card px-2 py-0.5"
@@ -159,7 +159,7 @@ function ArenaContent({ roomId }: { roomId: Id<"rooms"> }) {
                 </span>
                 <input
                   type="number"
-                  min="1"
+                  min="0.0001"
                   step="any"
                   value={fxInput}
                   onChange={(e) => setFxInput(e.target.value)}
@@ -167,7 +167,7 @@ function ArenaContent({ roomId }: { roomId: Id<"rooms"> }) {
                   autoFocus
                 />
                 <span className="font-mono text-[11px] text-muted-foreground">
-                  NGN
+                  {room.baseCurrency}
                 </span>
                 <button
                   type="submit"
@@ -208,11 +208,12 @@ function ArenaContent({ roomId }: { roomId: Id<"rooms"> }) {
               >
                 <span>
                   1 USD ={" "}
-                  {new Intl.NumberFormat("en-NG").format(room.usdToNgnRate)} NGN
+                  {new Intl.NumberFormat("en-US").format(room.usdToNgnRate)}{" "}
+                  {room.baseCurrency}
                 </span>
                 {isOwner && <Pencil className="h-3 w-3 text-muted-foreground" />}
               </button>
-            )}
+            ))}
           </div>
 
           {fxError && (

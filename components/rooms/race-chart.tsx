@@ -10,7 +10,11 @@ import {
   YAxis,
 } from "recharts";
 import { TrendingUp } from "lucide-react";
-import { formatMinorCurrency, type CurrencyCode } from "@/lib/currency";
+import {
+  formatMinorCurrency,
+  getCurrencyInfo,
+  type CurrencyCode,
+} from "@/lib/currency";
 import {
   PLAYER_COLORS,
   type DashboardMember,
@@ -38,7 +42,7 @@ function formatShortDate(isoDate: string): string {
 
 function formatCompactAxis(valueMinor: number, currency: CurrencyCode): string {
   const major = valueMinor / 100;
-  const symbol = currency === "NGN" ? "₦" : "$";
+  const symbol = getCurrencyInfo(currency).symbol;
   if (major >= 1_000_000) {
     return `${symbol}${(major / 1_000_000).toFixed(1)}M`;
   }

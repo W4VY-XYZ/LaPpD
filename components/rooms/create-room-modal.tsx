@@ -1,12 +1,14 @@
 "use client";
 
-import { useState, type FormEvent } from "react";
+import { useEffect, useState, type FormEvent } from "react";
 import { useRouter } from "next/navigation";
 import { useMutation } from "convex/react";
 import { AnimatePresence, motion } from "motion/react";
 import { ArrowRight, Loader2, X } from "lucide-react";
 import { api } from "@/convex/_generated/api";
-import type { CurrencyCode } from "@/lib/currency";
+import { CurrencyPicker } from "@/components/ui/currency-picker";
+import { useDetectedCurrency } from "@/hooks/use-detected-currency";
+import { getCurrencyInfo, type CurrencyCode } from "@/lib/currency";
 
 interface CreateRoomModalProps {
   open: boolean;
@@ -24,28 +26,46 @@ function getDefaultSeasonDates() {
 export function CreateRoomModal({ open, onClose }: CreateRoomModalProps) {
   const router = useRouter();
   const createRoom = useMutation(api.rooms.createRoom);
+  const { currencyCode: detectedCurrency } = useDetectedCurrency();
   const defaults = getDefaultSeasonDates();
 
   const [name, setName] = useState("");
-  const [baseCurrency, setBaseCurrency] = useState<CurrencyCode>("NGN");
-  const [usdToNgnRate, setUsdToNgnRate] = useState("1600");
+  const [baseCurrency, setBaseCurrency] =
+    useState<CurrencyCode>(detectedCurrency);
+  const [hasPickedCurrency, setHasPickedCurrency] = useState(false);
+  const [ratePerUsd, setRatePerUsd] = useState(() =>
+    String(getCurrencyInfo(detectedCurrency).defaultRatePerUsd)
+  );
   const [startDate, setStartDate] = useState(defaults.start);
   const [endDate, setEndDate] = useState(defaults.end);
   const [maxMembers, setMaxMembers] = useState("5");
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
+  useEffect(() => {
+    if (!hasPickedCurrency) {
+      setBaseCurrency(detectedCurrency);
+      setRatePerUsd(String(getCurrencyInfo(detectedCurrency).defaultRatePerUsd));
+    }
+  }, [detectedCurrency, hasPickedCurrency]);
+
+  const handleCurrencyChange = (nextCode: string) => {
+    setHasPickedCurrency(true);
+    setBaseCurrency(nextCode);
+    setRatePerUsd(String(getCurrencyInfo(nextCode).defaultRatePerUsd));
+  };
+
   const handleSubmit = async (e: FormEvent) => {
     e.preventDefault();
     setError(null);
 
-    const parsedRate = Number(usdToNgnRate);
+    const parsedRate = baseCurrency === "USD" ? 1 : Number(ratePerUsd);
     const parsedMax = Number(maxMembers);
     const startsAt = Date.parse(`${startDate}T00:00:00.000Z`);
     const endsAt = Date.parse(`${endDate}T23:59:59.999Z`);
 
     if (!Number.isFinite(parsedRate) || parsedRate <= 0) {
-      setError("Enter a valid positive USD to NGN exchange rate.");
+      setError(`Enter a valid positive 1 USD to ${baseCurrency} exchange rate.`);
       return;
     }
     if (Number.isNaN(startsAt) || Number.isNaN(endsAt) || endsAt <= startsAt) {
@@ -134,47 +154,47 @@ export function CreateRoomModal({ open, onClose }: CreateRoomModalProps) {
                 />
               </div>
 
-              <div className="grid grid-cols-2 gap-3">
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                 <div className="space-y-1.5">
                   <span className="block text-xs font-medium text-muted-foreground">
                     Base currency
                   </span>
-                  <div className="grid grid-cols-2 rounded-xl border border-border bg-background p-1">
-                    {(["NGN", "USD"] as const).map((curr) => (
-                      <button
-                        key={curr}
-                        type="button"
-                        onClick={() => setBaseCurrency(curr)}
-                        className={`h-8 rounded-lg text-xs font-mono font-medium transition-colors ${
-                          baseCurrency === curr
-                            ? "bg-[#6366F1] text-white"
-                            : "text-muted-foreground hover:text-foreground"
-                        }`}
-                      >
-                        {curr}
-                      </button>
-                    ))}
-                  </div>
-                </div>
-
-                <div className="space-y-1.5">
-                  <label
-                    htmlFor="fx-rate"
-                    className="block text-xs font-medium text-muted-foreground"
-                  >
-                    1 USD in NGN
-                  </label>
-                  <input
-                    id="fx-rate"
-                    type="number"
-                    min="1"
-                    step="any"
-                    required
-                    value={usdToNgnRate}
-                    onChange={(e) => setUsdToNgnRate(e.target.value)}
-                    className="w-full h-10 rounded-xl border border-border bg-background px-3.5 text-sm font-mono tabular-nums text-foreground focus:outline-none focus:ring-2 focus:ring-primary/50 focus:border-primary transition-all"
+                  <CurrencyPicker
+                    value={baseCurrency}
+                    onChange={handleCurrencyChange}
+                    suggestedCodes={[detectedCurrency, "USD", "EUR", "GBP"]}
                   />
                 </div>
+
+                {baseCurrency !== "USD" ? (
+                  <div className="space-y-1.5">
+                    <label
+                      htmlFor="fx-rate"
+                      className="block text-xs font-medium text-muted-foreground"
+                    >
+                      1 USD in {baseCurrency}
+                    </label>
+                    <input
+                      id="fx-rate"
+                      type="number"
+                      min="0.0001"
+                      step="any"
+                      required
+                      value={ratePerUsd}
+                      onChange={(e) => setRatePerUsd(e.target.value)}
+                      className="w-full h-10 rounded-xl border border-border bg-background px-3.5 text-sm font-mono tabular-nums text-foreground focus:outline-none focus:ring-2 focus:ring-primary/50 focus:border-primary transition-all"
+                    />
+                  </div>
+                ) : (
+                  <div className="space-y-1.5">
+                    <span className="block text-xs font-medium text-muted-foreground">
+                      FX Pivot
+                    </span>
+                    <div className="flex h-10 items-center rounded-xl border border-border bg-muted/60 px-3.5 font-mono text-xs text-muted-foreground">
+                      USD base (1:1)
+                    </div>
+                  </div>
+                )}
               </div>
 
               <div className="grid grid-cols-2 gap-3">

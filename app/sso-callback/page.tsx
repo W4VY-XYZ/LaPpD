@@ -1,37 +1,40 @@
 "use client";
 
-import { useEffect } from "react";
-import { useRouter } from "next/navigation";
+import { useEffect, useRef } from "react";
 import { useClerk } from "@clerk/nextjs";
 import { Loader2 } from "lucide-react";
 
 export default function SSOCallbackPage() {
   const clerk = useClerk();
-  const router = useRouter();
+  const startedRef = useRef(false);
 
   useEffect(() => {
-    let active = true;
+    if (!clerk.loaded || startedRef.current) return;
+    startedRef.current = true;
 
     async function completeOAuth() {
       try {
         await clerk.handleRedirectCallback({
-          signInFallbackRedirectUrl: "/dashboard",
-          signUpFallbackRedirectUrl: "/dashboard",
           signInForceRedirectUrl: "/dashboard",
           signUpForceRedirectUrl: "/dashboard",
+          signInFallbackRedirectUrl: "/dashboard",
+          signUpFallbackRedirectUrl: "/dashboard",
+          continueSignUpUrl: "/sign-up?oauth=continue",
         });
-      } catch {
-        if (active) {
-          router.replace("/dashboard");
+
+        // If Clerk finished activating a session without navigating away, force dashboard
+        if (clerk.session) {
+          window.location.replace("/dashboard");
         }
+      } catch {
+        window.location.replace(
+          clerk.session ? "/dashboard" : "/sign-up?oauth=continue"
+        );
       }
     }
 
     void completeOAuth();
-    return () => {
-      active = false;
-    };
-  }, [clerk, router]);
+  }, [clerk]);
 
   return (
     <div className="min-h-screen flex flex-col items-center justify-center gap-3 bg-background text-muted-foreground">

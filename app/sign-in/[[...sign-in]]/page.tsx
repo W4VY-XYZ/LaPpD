@@ -18,9 +18,9 @@ function SignInForm() {
 
   useEffect(() => {
     if (isLoaded && isSignedIn) {
-      router.replace(redirectUrl);
+      window.location.replace(redirectUrl);
     }
-  }, [isLoaded, isSignedIn, redirectUrl, router]);
+  }, [isLoaded, isSignedIn, redirectUrl]);
 
   const [identifier, setIdentifier] = useState("");
   const [password, setPassword] = useState("");
@@ -39,11 +39,7 @@ function SignInForm() {
           return;
         }
         const url = decorateUrl(redirectUrl);
-        if (url.startsWith("http")) {
-          window.location.href = url;
-        } else {
-          router.replace(url);
-        }
+        window.location.replace(url);
       },
     });
   };

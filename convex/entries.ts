@@ -17,43 +17,66 @@ const ALLOWED_CATEGORIES = new Set([
 
 function computeNormalizedAmount(
   originalAmountMinor: number,
-  entryCurrency: "NGN" | "USD",
-  baseCurrency: "NGN" | "USD",
-  usdToNgnRate: number
+  entryCurrency: string,
+  baseCurrency: string,
+  roomRatePerUsd: number,
+  fxRateOverride?: number
 ): { normalizedAmountMinor: number; fxRateUsed: number } {
-  if (entryCurrency === baseCurrency) {
+  const from = entryCurrency.toUpperCase();
+  const to = baseCurrency.toUpperCase();
+
+  if (from === to) {
     return {
       normalizedAmountMinor: originalAmountMinor,
       fxRateUsed: 1,
     };
   }
-  if (entryCurrency === "USD" && baseCurrency === "NGN") {
+
+  if (
+    fxRateOverride !== undefined &&
+    Number.isFinite(fxRateOverride) &&
+    fxRateOverride > 0
+  ) {
     return {
-      normalizedAmountMinor: Math.round(originalAmountMinor * usdToNgnRate),
-      fxRateUsed: usdToNgnRate,
+      normalizedAmountMinor: Math.round(originalAmountMinor * fxRateOverride),
+      fxRateUsed: fxRateOverride,
     };
   }
+
+  if (from === "USD") {
+    return {
+      normalizedAmountMinor: Math.round(originalAmountMinor * roomRatePerUsd),
+      fxRateUsed: roomRatePerUsd,
+    };
+  }
+
+  if (to === "USD") {
+    return {
+      normalizedAmountMinor: Math.round(originalAmountMinor / roomRatePerUsd),
+      fxRateUsed: roomRatePerUsd,
+    };
+  }
+
   return {
-    normalizedAmountMinor: Math.round(originalAmountMinor / usdToNgnRate),
-    fxRateUsed: usdToNgnRate,
+    normalizedAmountMinor: Math.round(originalAmountMinor * roomRatePerUsd),
+    fxRateUsed: roomRatePerUsd,
   };
 }
 
-function formatMinorForLog(amountMinor: number, currency: "NGN" | "USD"): string {
+function formatMinorForLog(amountMinor: number, currency: string): string {
   const major = amountMinor / 100;
-  const hasCents = Math.abs(amountMinor) % 100 !== 0;
-  if (currency === "NGN") {
-    const formatted = major.toLocaleString("en-NG", {
+  const code = currency.toUpperCase();
+  try {
+    const hasCents = Math.abs(amountMinor) % 100 !== 0;
+    return new Intl.NumberFormat("en-US", {
+      style: "currency",
+      currency: code,
       minimumFractionDigits: hasCents ? 2 : 0,
       maximumFractionDigits: hasCents ? 2 : 0,
-    });
-    return `₦${formatted}`;
+    }).format(major);
+  } catch {
+    return `${code} ${major.toFixed(2)}`;
   }
-  const formatted = major.toLocaleString("en-US", {
-    minimumFractionDigits: 2,
-    maximumFractionDigits: 2,
-  });
-  return `$${formatted}`;
 }
 
 async function computeRoomLeader(
@@ -105,6 +128,7 @@ export const createEntry = mutation({
     category: v.string(),
     originalAmountMinor: v.number(),
     currency: currencyValidator,
+    fxRateOverride: v.optional(v.number()),
     earnedAt: v.number(),
     receiptStorageId: v.id("_storage"),
   },
@@ -144,11 +168,17 @@ export const createEntry = mutation({
       throw new Error("Uploaded receipt could not be found.");
     }
 
+    const entryCurrency = args.currency.trim().toUpperCase();
+    if (!/^[A-Z]{3}$/.test(entryCurrency)) {
+      throw new Error("Currency must be a valid 3-letter ISO code.");
+    }
+
     const { normalizedAmountMinor, fxRateUsed } = computeNormalizedAmount(
       args.originalAmountMinor,
-      args.currency,
+      entryCurrency,
       room.baseCurrency,
-      room.usdToNgnRate
+      room.usdToNgnRate,
+      args.fxRateOverride
     );
 
     const entryId = await ctx.db.insert("entries", {
@@ -157,7 +187,7 @@ export const createEntry = mutation({
       title,
       category,
       originalAmountMinor: args.originalAmountMinor,
-      currency: args.currency,
+      currency: entryCurrency,
       normalizedAmountMinor,
       fxRateUsed,
       earnedAt: args.earnedAt,

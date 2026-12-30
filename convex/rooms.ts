@@ -33,6 +33,10 @@ export const createRoom = mutation({
     if (trimmedName.length < 2 || trimmedName.length > 80) {
       throw new Error("Room name must be between 2 and 80 characters.");
     }
+    const baseCurrency = args.baseCurrency.trim().toUpperCase();
+    if (!/^[A-Z]{3}$/.test(baseCurrency)) {
+      throw new Error("Base currency must be a valid 3-letter ISO code.");
+    }
     if (!Number.isFinite(args.usdToNgnRate) || args.usdToNgnRate <= 0) {
       throw new Error("FX rate must be a positive number.");
     }
@@ -65,7 +69,7 @@ export const createRoom = mutation({
     const roomId = await ctx.db.insert("rooms", {
       name: trimmedName,
       inviteCode,
-      baseCurrency: args.baseCurrency,
+      baseCurrency,
       usdToNgnRate: args.usdToNgnRate,
       startsAt: args.startsAt,
       endsAt: args.endsAt,

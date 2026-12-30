@@ -15,12 +15,13 @@ function SignUpForm() {
   const router = useRouter();
   const searchParams = useSearchParams();
   const redirectUrl = searchParams.get("redirect_url") || "/dashboard";
+  const isOAuthContinue = searchParams.get("oauth") === "continue";
 
   useEffect(() => {
     if (isLoaded && isSignedIn) {
-      router.replace(redirectUrl);
+      window.location.replace(redirectUrl);
     }
-  }, [isLoaded, isSignedIn, redirectUrl, router]);
+  }, [isLoaded, isSignedIn, redirectUrl]);
 
   const [firstName, setFirstName] = useState("");
   const [lastName, setLastName] = useState("");
@@ -58,11 +59,7 @@ function SignUpForm() {
           return;
         }
         const url = decorateUrl(redirectUrl);
-        if (url.startsWith("http")) {
-          window.location.href = url;
-        } else {
-          router.replace(url);
-        }
+        window.location.replace(url);
       },
     });
   };
@@ -108,7 +105,10 @@ function SignUpForm() {
 
     if (signUp.status === "complete") {
       await finalizeSession();
-    } else if (
+      return;
+    }
+
+    if (
       signUp.missingFields.length === 0 &&
       signUp.unverifiedFields.includes("email_address")
     ) {
@@ -200,6 +200,15 @@ function SignUpForm() {
     redirectUrl !== "/dashboard"
       ? `/sign-in?redirect_url=${encodeURIComponent(redirectUrl)}`
       : "/sign-in";
+
+  if (isOAuthContinue && !isLoaded) {
+    return (
+      <div className="min-h-screen flex flex-col items-center justify-center gap-3 bg-background text-muted-foreground">
+        <Loader2 className="h-5 w-5 animate-spin text-[#6366F1]" />
+        <p className="text-sm">Setting up your profile...</p>
+      </div>
+    );
+  }
 
   return (
     <AuthShell
