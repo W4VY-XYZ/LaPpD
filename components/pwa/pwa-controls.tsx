@@ -18,11 +18,10 @@ import {
 } from "lucide-react";
 import { api } from "@/convex/_generated/api";
 import type { Id } from "@/convex/_generated/dataModel";
-
-interface BeforeInstallPromptEvent extends Event {
-  prompt: () => Promise<void>;
-  userChoice: Promise<{ outcome: "accepted" | "dismissed"; platform: string }>;
-}
+import {
+  InstallGuideModal,
+  usePwaInstall,
+} from "@/components/pwa/install-guide-modal";
 
 function urlBase64ToUint8Array(base64String: string): Uint8Array<ArrayBuffer> {
   const padding = "=".repeat((4 - (base64String.length % 4)) % 4);
@@ -59,9 +58,13 @@ export function PwaControls() {
   const markAsRead = useMutation(api.notifications.markAsRead);
   const markAllAsRead = useMutation(api.notifications.markAllAsRead);
 
-  const [installPrompt, setInstallPrompt] =
-    useState<BeforeInstallPromptEvent | null>(null);
-  const [isInstalled, setIsInstalled] = useState(false);
+  const {
+    isInstalled,
+    isIos,
+    guideOpen,
+    setGuideOpen,
+    triggerInstall,
+  } = usePwaInstall();
 
   const [panelOpen, setPanelOpen] = useState(false);
   const [pushSupported, setPushSupported] = useState(false);
@@ -88,24 +91,6 @@ export function PwaControls() {
   useEffect(() => {
     if (typeof window === "undefined") return;
 
-    const standalone =
-      window.matchMedia("(display-mode: standalone)").matches ||
-      // eslint-disable-next-line @typescript-eslint/no-explicit-any
-      Boolean((window.navigator as any).standalone);
-    setIsInstalled(standalone);
-
-    const handleBeforeInstallPrompt = (e: Event) => {
-      e.preventDefault();
-      setInstallPrompt(e as BeforeInstallPromptEvent);
-    };
-    const handleAppInstalled = () => {
-      setIsInstalled(true);
-      setInstallPrompt(null);
-    };
-
-    window.addEventListener("beforeinstallprompt", handleBeforeInstallPrompt);
-    window.addEventListener("appinstalled", handleAppInstalled);
-
     if ("serviceWorker" in navigator) {
       navigator.serviceWorker
         .register("/sw.js")
@@ -120,29 +105,7 @@ export function PwaControls() {
           // Service worker registration failed silently
         });
     }
-
-    return () => {
-      window.removeEventListener(
-        "beforeinstallprompt",
-        handleBeforeInstallPrompt
-      );
-      window.removeEventListener("appinstalled", handleAppInstalled);
-    };
   }, []);
-
-  const handleInstall = async () => {
-    if (!installPrompt) return;
-    try {
-      await installPrompt.prompt();
-      const { outcome } = await installPrompt.userChoice;
-      if (outcome === "accepted") {
-        setIsInstalled(true);
-        setInstallPrompt(null);
-      }
-    } catch {
-      // ignore prompt cancellation
-    }
-  };
 
   const handleTogglePush = async () => {
     if (!pushSupported || !isAuthenticated) return;
@@ -233,17 +196,23 @@ export function PwaControls() {
 
   return (
     <div className="flex items-center gap-1.5">
-      {!isInstalled && installPrompt && (
+      {!isInstalled && (
         <button
           type="button"
-          onClick={() => void handleInstall()}
-          className="h-8 inline-flex items-center gap-1.5 rounded-full border border-border bg-card hover:bg-secondary px-2.5 text-[11px] font-medium text-foreground transition-colors"
-          title="Install LaPpD app on your device"
+          onClick={() => void triggerInstall()}
+          className="h-8 inline-flex items-center gap-1.5 rounded-full border border-[#6366F1]/40 bg-[#6366F1]/10 hover:bg-[#6366F1]/20 px-2.5 text-[11px] font-medium text-foreground transition-colors"
+          title="Install LaPpD on your home screen"
         >
           <Download className="h-3.5 w-3.5 text-[#6366F1]" />
-          <span className="hidden md:inline">Install</span>
+          <span>Install</span>
         </button>
       )}
+
+      <InstallGuideModal
+        open={guideOpen}
+        isIos={isIos}
+        onClose={() => setGuideOpen(false)}
+      />
 
       {isAuthenticated && (
         <div ref={panelRef} className="relative">

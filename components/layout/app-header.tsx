@@ -13,13 +13,19 @@ import {
   LayoutGrid,
   Loader2,
   LogOut,
+  Monitor,
+  Moon,
   Pencil,
+  Sun,
   X,
 } from "lucide-react";
 import { api } from "@/convex/_generated/api";
 import { LappdLogo } from "@/components/brand/lappd-logo";
-import { ThemeToggle } from "@/components/theme/theme-toggle";
 import { PwaControls } from "@/components/pwa/pwa-controls";
+import {
+  useTheme,
+  type ThemePreference,
+} from "@/components/providers/theme-provider";
 
 interface AppHeaderProps {
   rightSlot?: React.ReactNode;
@@ -37,6 +43,7 @@ export function AppHeader({ rightSlot }: AppHeaderProps) {
   const { user } = useUser();
   const { signOut } = useClerk();
   const { isAuthenticated } = useConvexAuth();
+  const { preference, setPreference } = useTheme();
   const currentUser = useQuery(
     api.users.current,
     isAuthenticated ? {} : "skip"
@@ -68,7 +75,8 @@ export function AppHeader({ rightSlot }: AppHeaderProps) {
       "Account"
   );
   const displayName = currentUser?.name || fallbackClerkName;
-  const email = currentUser?.email || user?.primaryEmailAddress?.emailAddress || "";
+  const email =
+    currentUser?.email || user?.primaryEmailAddress?.emailAddress || "";
   const initials = displayName
     .split(" ")
     .map((part) => part[0])
@@ -106,15 +114,29 @@ export function AppHeader({ rightSlot }: AppHeaderProps) {
     }
   };
 
+  const themeOptions: Array<{
+    value: ThemePreference;
+    label: string;
+    icon: typeof Sun;
+  }> = [
+    { value: "light", label: "Light", icon: Sun },
+    { value: "dark", label: "Dark", icon: Moon },
+    { value: "system", label: "Auto", icon: Monitor },
+  ];
+
   return (
     <header className="sticky top-0 z-30 border-b border-border/80 bg-background/80 backdrop-blur-md">
-      <div className="mx-auto flex h-16 max-w-6xl items-center justify-between px-4 sm:px-6">
-        <div className="flex items-center gap-4 sm:gap-6">
-          <Link href="/dashboard" className="group inline-flex items-center">
+      <div className="mx-auto flex h-16 max-w-6xl items-center justify-between gap-2 px-4 sm:px-6">
+        <div className="flex items-center gap-4 sm:gap-6 min-w-0">
+          <Link
+            href="/dashboard"
+            className="group inline-flex items-center shrink-0"
+          >
             <LappdLogo size={28} wordmarkClassName="tracking-[0.14em]" />
           </Link>
 
-          <nav className="flex items-center gap-1">
+          {/* Desktop Navigation (moves into profile menu on small mobile screens to keep header uncluttered) */}
+          <nav className="hidden sm:flex items-center gap-1">
             <Link
               href="/dashboard"
               className={`inline-flex items-center gap-1.5 rounded-lg px-2.5 py-1.5 text-xs font-medium transition-colors ${
@@ -124,7 +146,7 @@ export function AppHeader({ rightSlot }: AppHeaderProps) {
               }`}
             >
               <LayoutGrid className="h-3.5 w-3.5" />
-              <span className="hidden xs:inline sm:inline">My Rooms</span>
+              <span>My Rooms</span>
             </Link>
             <Link
               href="/arenas"
@@ -140,16 +162,15 @@ export function AppHeader({ rightSlot }: AppHeaderProps) {
           </nav>
         </div>
 
-        <div className="flex items-center gap-2.5">
+        <div className="flex items-center gap-2 shrink-0">
           {rightSlot}
           <PwaControls />
-          <ThemeToggle />
 
           <div ref={menuRef} className="relative">
             <button
               type="button"
               onClick={() => setMenuOpen((prev) => !prev)}
-              className="inline-flex items-center gap-2 rounded-full border border-border bg-card pl-1.5 pr-2.5 py-1 text-xs text-foreground hover:border-ring/50 transition-colors"
+              className="inline-flex items-center gap-1.5 sm:gap-2 rounded-full border border-border bg-card pl-1.5 pr-2 sm:pr-2.5 py-1 text-xs text-foreground hover:border-ring/50 transition-colors"
             >
               {user?.imageUrl ? (
                 <img
@@ -175,8 +196,9 @@ export function AppHeader({ rightSlot }: AppHeaderProps) {
                   animate={{ opacity: 1, y: 0, scale: 1 }}
                   exit={{ opacity: 0, y: 4, scale: 0.98 }}
                   transition={{ duration: 0.16 }}
-                  className="absolute right-0 mt-2 w-64 rounded-xl border border-border bg-card p-2 shadow-2xl"
+                  className="absolute right-0 mt-2 w-64 rounded-xl border border-border bg-card p-2 shadow-2xl z-50"
                 >
+                  {/* Profile Info + Inline Edit Name */}
                   <div className="px-2 py-2 border-b border-border/80 mb-1.5">
                     {editingName ? (
                       <form onSubmit={handleSaveName} className="space-y-2">
@@ -247,6 +269,62 @@ export function AppHeader({ rightSlot }: AppHeaderProps) {
                         )}
                       </div>
                     )}
+                  </div>
+
+                  {/* Mobile Navigation Links */}
+                  <div className="sm:hidden border-b border-border/80 pb-1.5 mb-1.5 space-y-0.5">
+                    <Link
+                      href="/dashboard"
+                      onClick={() => setMenuOpen(false)}
+                      className={`w-full flex items-center gap-2 rounded-lg px-2.5 py-2 text-xs font-medium transition-colors ${
+                        isDashboard
+                          ? "bg-secondary text-foreground"
+                          : "text-muted-foreground hover:bg-secondary hover:text-foreground"
+                      }`}
+                    >
+                      <LayoutGrid className="h-3.5 w-3.5" />
+                      <span>My Rooms</span>
+                    </Link>
+                    <Link
+                      href="/arenas"
+                      onClick={() => setMenuOpen(false)}
+                      className={`w-full flex items-center gap-2 rounded-lg px-2.5 py-2 text-xs font-medium transition-colors ${
+                        isArenas
+                          ? "bg-secondary text-foreground"
+                          : "text-muted-foreground hover:bg-secondary hover:text-foreground"
+                      }`}
+                    >
+                      <Compass className="h-3.5 w-3.5" />
+                      <span>Open Arenas</span>
+                    </Link>
+                  </div>
+
+                  {/* Theme Switcher inside Profile Menu */}
+                  <div className="px-2 py-2 border-b border-border/80 mb-1.5">
+                    <p className="text-[10px] font-mono uppercase tracking-wider text-muted-foreground mb-1.5">
+                      Appearance
+                    </p>
+                    <div className="grid grid-cols-3 gap-1 rounded-lg border border-border bg-background p-0.5">
+                      {themeOptions.map((opt) => {
+                        const Icon = opt.icon;
+                        const active = preference === opt.value;
+                        return (
+                          <button
+                            key={opt.value}
+                            type="button"
+                            onClick={() => setPreference(opt.value)}
+                            className={`h-7 inline-flex items-center justify-center gap-1 rounded-md text-[11px] font-medium transition-colors ${
+                              active
+                                ? "bg-[#6366F1] text-white"
+                                : "text-muted-foreground hover:text-foreground"
+                            }`}
+                          >
+                            <Icon className="h-3 w-3" />
+                            <span>{opt.label}</span>
+                          </button>
+                        );
+                      })}
+                    </div>
                   </div>
 
                   <button
