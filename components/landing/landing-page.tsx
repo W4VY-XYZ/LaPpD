@@ -17,6 +17,7 @@ import {
   TrendingUp,
   Users,
 } from "lucide-react";
+import { LappdLogo } from "@/components/brand/lappd-logo";
 
 function TelemetryPreviewCard() {
   const [verified, setVerified] = useState(false);
@@ -268,13 +269,8 @@ export function LandingPage() {
 
       {/* Navigation */}
       <header className="relative z-10 mx-auto flex h-20 w-full max-w-6xl items-center justify-between px-4 sm:px-6">
-        <Link href="/" className="inline-flex items-center gap-2.5">
-          <span className="flex h-8 w-8 items-center justify-center rounded-xl border border-border bg-[#111114] font-mono text-xs font-semibold text-[#6366F1]">
-            L
-          </span>
-          <span className="text-sm font-medium tracking-[0.18em] uppercase text-foreground">
-            Lappd
-          </span>
+        <Link href="/" className="inline-flex items-center">
+          <LappdLogo size={32} />
         </Link>
 
         <div className="flex items-center gap-2.5">
@@ -443,9 +439,7 @@ export function LandingPage() {
       {/* Footer */}
       <footer className="relative z-10 border-t border-border/80">
         <div className="mx-auto flex max-w-6xl flex-col gap-3 px-4 py-8 text-xs text-muted-foreground sm:flex-row sm:items-center sm:justify-between sm:px-6">
-          <p className="font-mono tracking-[0.14em] uppercase text-foreground">
-            LAPPD
-          </p>
+          <LappdLogo size={24} wordmarkClassName="text-xs tracking-[0.16em]" />
           <p>
             Competitive financial accountability without pooling a single naira
             or dollar.

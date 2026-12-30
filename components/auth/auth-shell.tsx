@@ -4,6 +4,7 @@ import type { ReactNode } from "react";
 import Link from "next/link";
 import { motion } from "motion/react";
 import { ArrowLeft } from "lucide-react";
+import { LappdLogo } from "@/components/brand/lappd-logo";
 
 interface AuthShellProps {
   title: string;
@@ -38,9 +39,7 @@ export function AuthShell({ title, subtitle, children, footer }: AuthShellProps)
             <ArrowLeft className="h-3.5 w-3.5" />
             <span>Back to Lappd</span>
           </Link>
-          <span className="text-xs font-mono tracking-[0.2em] uppercase text-muted-foreground">
-            LAPPD
-          </span>
+          <LappdLogo size={26} wordmarkClassName="text-xs tracking-[0.2em] text-muted-foreground" />
         </div>
 
         <div className="rounded-2xl border border-border bg-card/90 backdrop-blur-sm p-7 sm:p-8 shadow-[0_20px_60px_-25px_rgba(0,0,0,0.75)]">

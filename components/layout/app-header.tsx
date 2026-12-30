@@ -5,6 +5,7 @@ import Link from "next/link";
 import { useClerk, useUser } from "@clerk/nextjs";
 import { AnimatePresence, motion } from "motion/react";
 import { ChevronDown, LayoutGrid, LogOut } from "lucide-react";
+import { LappdLogo } from "@/components/brand/lappd-logo";
 
 interface AppHeaderProps {
   rightSlot?: React.ReactNode;
@@ -45,14 +46,9 @@ export function AppHeader({ rightSlot }: AppHeaderProps) {
         <div className="flex items-center gap-6">
           <Link
             href="/dashboard"
-            className="group inline-flex items-center gap-2.5"
+            className="group inline-flex items-center"
           >
-            <span className="flex h-7 w-7 items-center justify-center rounded-lg border border-border bg-[#111114] font-mono text-xs font-semibold text-[#6366F1] transition-colors group-hover:border-[#6366F1]/50">
-              L
-            </span>
-            <span className="text-sm font-medium tracking-[0.14em] uppercase text-foreground">
-              Lappd
-            </span>
+            <LappdLogo size={28} wordmarkClassName="tracking-[0.14em]" />
           </Link>
 
           <nav className="hidden sm:flex items-center gap-1">

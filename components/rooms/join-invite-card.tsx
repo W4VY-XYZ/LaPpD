@@ -21,6 +21,7 @@ import {
   Users,
 } from "lucide-react";
 import { api } from "@/convex/_generated/api";
+import { LappdLogo } from "@/components/brand/lappd-logo";
 import { formatSeasonWindow } from "@/lib/currency";
 
 interface JoinInviteCardProps {
@@ -77,9 +78,7 @@ export function JoinInviteCard({ inviteCode }: JoinInviteCardProps) {
             <ArrowLeft className="h-3.5 w-3.5" />
             <span>Back to Lappd</span>
           </Link>
-          <span className="font-mono text-xs tracking-[0.2em] uppercase text-muted-foreground">
-            LAPPD
-          </span>
+          <LappdLogo size={26} wordmarkClassName="text-xs tracking-[0.2em] text-muted-foreground" />
         </div>
 
         <div className="rounded-2xl border border-border bg-[#111114] p-7 sm:p-8 shadow-[0_20px_60px_-25px_rgba(0,0,0,0.75)]">
