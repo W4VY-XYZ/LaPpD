@@ -19,6 +19,7 @@ import {
 import { api } from "@/convex/_generated/api";
 import { LappdLogo } from "@/components/brand/lappd-logo";
 import { ThemeToggle } from "@/components/theme/theme-toggle";
+import { PwaControls } from "@/components/pwa/pwa-controls";
 
 interface AppHeaderProps {
   rightSlot?: React.ReactNode;
@@ -141,6 +142,7 @@ export function AppHeader({ rightSlot }: AppHeaderProps) {
 
         <div className="flex items-center gap-2.5">
           {rightSlot}
+          <PwaControls />
           <ThemeToggle />
 
           <div ref={menuRef} className="relative">

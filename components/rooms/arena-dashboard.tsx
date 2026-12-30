@@ -347,6 +347,7 @@ function ArenaContent({ roomId }: { roomId: Id<"rooms"> }) {
         onClose={() => setManageOpen(false)}
         roomId={room._id}
         roomName={room.name}
+        isOpen={room.isOpen}
         members={members}
         currentUserId={currentUserId}
       />

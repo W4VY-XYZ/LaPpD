@@ -881,6 +881,14 @@ export const inviteUserByUsername = mutation({
       status: "pending",
     });
 
+    await ctx.scheduler.runAfter(0, internal.pushActions.sendPushToUser, {
+      userId: target._id,
+      title: `Arena invite: ${room.name}`,
+      body: `${inviter.name} invited you to compete in ${room.name}. Tap to accept.`,
+      url: "/dashboard",
+      tag: `invite-${room._id}`,
+    });
+
     return {
       inviteeName: target.name,
       inviteeUsername: target.username ?? rawHandle,
@@ -1415,5 +1423,133 @@ export const deleteRoom = mutation({
 
     await ctx.db.delete(args.roomId);
     return null;
+  },
+});
+
+export const updateRoomVisibility = mutation({
+  args: {
+    roomId: v.id("rooms"),
+    isOpen: v.boolean(),
+  },
+  returns: v.null(),
+  handler: async (ctx, args) => {
+    const owner = await getAuthenticatedUser(ctx);
+    const membership = await assertRoomMember(ctx, args.roomId, owner._id);
+
+    if (membership.role !== "owner") {
+      throw new Error("Only the room owner can change arena visibility.");
+    }
+
+    const room = await ctx.db.get(args.roomId);
+    if (!room) {
+      throw new Error("Arena not found.");
+    }
+
+    if ((room.isOpen ?? false) === args.isOpen) {
+      return null;
+    }
+
+    await ctx.db.patch(args.roomId, { isOpen: args.isOpen });
+
+    await ctx.db.insert("activityLog", {
+      roomId: args.roomId,
+      actorId: owner._id,
+      type: "joined",
+      message: args.isOpen
+        ? `${owner.name} switched the arena to Public (visible on Open Arenas)`
+        : `${owner.name} switched the arena to Private (invite-only)`,
+    });
+
+    return null;
+  },
+});
+
+export const getGlobalRoomLeaderboard = query({
+  args: {
+    limit: v.optional(v.number()),
+  },
+  handler: async (ctx, args) => {
+    const identity = await ctx.auth.getUserIdentity();
+    if (!identity) {
+      throw new Error("Unauthenticated");
+    }
+
+    const user = await ctx.db
+      .query("users")
+      .withIndex("by_clerk_id", (q) => q.eq("clerkId", identity.subject))
+      .unique();
+
+    const cappedLimit = Math.min(Math.max(Math.floor(args.limit ?? 10), 1), 100);
+    const allRooms = await ctx.db.query("rooms").collect();
+
+    const ranked = await Promise.all(
+      allRooms.map(async (room) => {
+        const [members, verifiedEntries, owner] = await Promise.all([
+          ctx.db
+            .query("roomMembers")
+            .withIndex("by_room", (q) => q.eq("roomId", room._id))
+            .collect(),
+          ctx.db
+            .query("entries")
+            .withIndex("by_room_and_status", (q) =>
+              q.eq("roomId", room._id).eq("status", "verified")
+            )
+            .collect(),
+          ctx.db.get(room.createdBy),
+        ]);
+
+        let totalBaseMinor = 0;
+        for (const entry of verifiedEntries) {
+          totalBaseMinor += entry.normalizedAmountMinor;
+        }
+
+        const safeRate =
+          Number.isFinite(room.usdToNgnRate) && room.usdToNgnRate > 0
+            ? room.usdToNgnRate
+            : 1;
+        const totalUsdMinor =
+          room.baseCurrency.toUpperCase() === "USD"
+            ? totalBaseMinor
+            : Math.round(totalBaseMinor / safeRate);
+
+        const capacity = room.maxMembers ?? DEFAULT_MAX_MEMBERS;
+        const isMember = user
+          ? members.some((m) => m.userId === user._id)
+          : false;
+
+        return {
+          _id: room._id,
+          name: room.name,
+          baseCurrency: room.baseCurrency,
+          totalBaseMinor,
+          totalUsdMinor,
+          verifiedEntryCount: verifiedEntries.length,
+          memberCount: members.length,
+          maxMembers: capacity,
+          isOpen: room.isOpen ?? false,
+          isFull: members.length >= capacity,
+          isMember,
+          ownerName: owner?.name ?? "Host",
+          startsAt: room.startsAt,
+          endsAt: room.endsAt,
+          createdAt: room._creationTime,
+        };
+      })
+    );
+
+    ranked.sort((a, b) => {
+      if (b.totalUsdMinor !== a.totalUsdMinor) {
+        return b.totalUsdMinor - a.totalUsdMinor;
+      }
+      if (b.verifiedEntryCount !== a.verifiedEntryCount) {
+        return b.verifiedEntryCount - a.verifiedEntryCount;
+      }
+      return a.createdAt - b.createdAt;
+    });
+
+    return ranked.slice(0, cappedLimit).map((item, idx) => ({
+      ...item,
+      rank: idx + 1,
+    }));
   },
 });

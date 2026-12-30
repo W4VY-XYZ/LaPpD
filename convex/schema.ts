@@ -106,4 +106,15 @@ export default defineSchema({
   })
     .index("by_entry", ["entryId"])
     .index("by_entry_and_user", ["entryId", "reviewerId"]),
+
+  pushSubscriptions: defineTable({
+    userId: v.id("users"),
+    endpoint: v.string(),
+    p256dh: v.string(),
+    auth: v.string(),
+    userAgent: v.optional(v.string()),
+    updatedAt: v.number(),
+  })
+    .index("by_user", ["userId"])
+    .index("by_endpoint", ["endpoint"]),
 });

@@ -1,4 +1,4 @@
-import type { Metadata } from "next";
+import type { Metadata, Viewport } from "next";
 import { Geist, Geist_Mono } from "next/font/google";
 import { ClerkProvider } from "@clerk/nextjs";
 import { ConvexClientProvider } from "@/components/providers/convex-client-provider";
@@ -19,6 +19,23 @@ export const metadata: Metadata = {
   title: "LaPpD — Side-Hustle Earnings Arena",
   description:
     "Track side-hustle earnings head-to-head with friends. Upload proof, verify receipts, and race to the top.",
+  manifest: "/manifest.webmanifest",
+  appleWebApp: {
+    capable: true,
+    statusBarStyle: "black-translucent",
+    title: "LaPpD",
+  },
+  icons: {
+    icon: "/icon.svg",
+    apple: "/lappd-logo.png",
+  },
+};
+
+export const viewport: Viewport = {
+  themeColor: [
+    { media: "(prefers-color-scheme: light)", color: "#FAF8F5" },
+    { media: "(prefers-color-scheme: dark)", color: "#09090B" },
+  ],
 };
 
 const themeInitScript = `

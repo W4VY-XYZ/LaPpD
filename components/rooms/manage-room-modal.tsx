@@ -7,7 +7,9 @@ import { AnimatePresence, motion } from "motion/react";
 import {
   AlertTriangle,
   Crown,
+  Globe,
   Loader2,
+  Lock,
   Trash2,
   UserMinus,
   X,
@@ -21,6 +23,7 @@ interface ManageRoomModalProps {
   onClose: () => void;
   roomId: Id<"rooms">;
   roomName: string;
+  isOpen: boolean;
   members: DashboardMember[];
   currentUserId: Id<"users">;
 }
@@ -30,10 +33,12 @@ export function ManageRoomModal({
   onClose,
   roomId,
   roomName,
+  isOpen,
   members,
   currentUserId,
 }: ManageRoomModalProps) {
   const router = useRouter();
+  const updateRoomVisibility = useMutation(api.rooms.updateRoomVisibility);
   const kickMember = useMutation(api.rooms.kickMember);
   const transferOwnership = useMutation(api.rooms.transferOwnership);
   const deleteRoom = useMutation(api.rooms.deleteRoom);
@@ -43,6 +48,20 @@ export function ManageRoomModal({
   const [error, setError] = useState<string | null>(null);
 
   const otherMembers = members.filter((m) => m.userId !== currentUserId);
+
+  const handleToggleVisibility = async (nextOpen: boolean) => {
+    setError(null);
+    setBusyKey("visibility");
+    try {
+      await updateRoomVisibility({ roomId, isOpen: nextOpen });
+    } catch (err) {
+      setError(
+        err instanceof Error ? err.message : "Could not update arena visibility."
+      );
+    } finally {
+      setBusyKey(null);
+    }
+  };
 
   const handleKick = async (member: DashboardMember) => {
     setError(null);
@@ -127,6 +146,51 @@ export function ManageRoomModal({
                 {error}
               </p>
             )}
+
+            {/* Visibility Section */}
+            <div className="mb-5 space-y-2">
+              <p className="text-xs font-medium text-muted-foreground">
+                Arena Visibility
+              </p>
+              <div className="grid grid-cols-2 gap-2">
+                <button
+                  type="button"
+                  disabled={Boolean(busyKey)}
+                  onClick={() => void handleToggleVisibility(false)}
+                  className={`flex items-center gap-2.5 rounded-xl border px-3 py-2.5 text-left transition-colors disabled:opacity-50 ${
+                    !isOpen
+                      ? "border-[#6366F1]/60 bg-[#6366F1]/10 text-foreground"
+                      : "border-border bg-background text-muted-foreground hover:text-foreground"
+                  }`}
+                >
+                  <Lock className="h-4 w-4 shrink-0" />
+                  <div className="min-w-0">
+                    <p className="text-xs font-medium">Private</p>
+                    <p className="text-[10px] text-muted-foreground truncate">
+                      Invite code only
+                    </p>
+                  </div>
+                </button>
+                <button
+                  type="button"
+                  disabled={Boolean(busyKey)}
+                  onClick={() => void handleToggleVisibility(true)}
+                  className={`flex items-center gap-2.5 rounded-xl border px-3 py-2.5 text-left transition-colors disabled:opacity-50 ${
+                    isOpen
+                      ? "border-[#10B981]/60 bg-[#10B981]/10 text-foreground"
+                      : "border-border bg-background text-muted-foreground hover:text-foreground"
+                  }`}
+                >
+                  <Globe className="h-4 w-4 shrink-0 text-[#10B981]" />
+                  <div className="min-w-0">
+                    <p className="text-xs font-medium">Public</p>
+                    <p className="text-[10px] text-muted-foreground truncate">
+                      Listed on Open Arenas
+                    </p>
+                  </div>
+                </button>
+              </div>
+            </div>
 
             {/* Members Section */}
             <div className="space-y-2.5">

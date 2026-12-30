@@ -306,6 +306,26 @@ export const createEntry = mutation({
       )} for "${title}" (pending verification)`,
     });
 
+    // Notify room peers via Web Push so they can verify or call cap quickly
+    const peers = await ctx.db
+      .query("roomMembers")
+      .withIndex("by_room", (q) => q.eq("roomId", args.roomId))
+      .collect();
+    const formattedAmount = formatMinorForLog(
+      normalizedAmountMinor,
+      room.baseCurrency
+    );
+    for (const peer of peers) {
+      if (peer.userId === user._id) continue;
+      await ctx.scheduler.runAfter(0, internal.pushActions.sendPushToUser, {
+        userId: peer.userId,
+        title: `New receipt in ${room.name}`,
+        body: `${user.name} logged ${formattedAmount} for "${title}". Verify it or call cap.`,
+        url: `/room/${room._id}`,
+        tag: `entry-${entryId}`,
+      });
+    }
+
     return entryId;
   },
 });
@@ -499,6 +519,14 @@ export const reviewEntry = mutation({
               tookFirstPlace,
             });
           }
+
+          await ctx.scheduler.runAfter(0, internal.pushActions.sendPushToUser, {
+            userId: member.userId,
+            title: copy.headline,
+            body: copy.body,
+            url: `/room/${room._id}`,
+            tag: `overtake-${room._id}-${entry._id}`,
+          });
         }
       }
 
@@ -549,6 +577,14 @@ export const reviewEntry = mutation({
         roomId: room._id,
       });
     }
+
+    await ctx.scheduler.runAfter(0, internal.pushActions.sendPushToUser, {
+      userId: entry.userId,
+      title: `Cap called on "${entry.title}"`,
+      body: `${isTie ? "Split vote" : reviewer.name} disputed your entry in ${room.name}: ${finalReason}`,
+      url: `/room/${room._id}`,
+      tag: `dispute-${entry._id}`,
+    });
 
     return null;
   },
