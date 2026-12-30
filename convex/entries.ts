@@ -15,6 +15,9 @@ const ALLOWED_CATEGORIES = new Set([
   "other",
 ]);
 
+// 2 MB image cap + small AES-256-GCM encryption overhead
+const MAX_RECEIPT_BYTES = 2 * 1024 * 1024 + 4096;
+
 function computeNormalizedAmount(
   originalAmountMinor: number,
   entryCurrency: string,
@@ -131,6 +134,7 @@ export const createEntry = mutation({
     fxRateOverride: v.optional(v.number()),
     earnedAt: v.number(),
     receiptStorageId: v.id("_storage"),
+    receiptEncrypted: v.optional(v.boolean()),
   },
   returns: v.id("entries"),
   handler: async (ctx, args) => {
@@ -167,6 +171,10 @@ export const createEntry = mutation({
     if (!metadata) {
       throw new Error("Uploaded receipt could not be found.");
     }
+    if (metadata.size > MAX_RECEIPT_BYTES) {
+      await ctx.storage.delete(args.receiptStorageId);
+      throw new Error("Receipt image exceeds the 2 MB maximum size limit.");
+    }
 
     const entryCurrency = args.currency.trim().toUpperCase();
     if (!/^[A-Z]{3}$/.test(entryCurrency)) {
@@ -192,6 +200,7 @@ export const createEntry = mutation({
       fxRateUsed,
       earnedAt: args.earnedAt,
       receiptStorageId: args.receiptStorageId,
+      receiptEncrypted: args.receiptEncrypted ?? false,
       status: "pending",
     });
 
@@ -230,15 +239,80 @@ export const reviewEntry = mutation({
       throw new Error("You cannot verify or dispute your own entry.");
     }
 
+    if (entry.status !== "pending") {
+      throw new Error("This entry has already been finalized.");
+    }
+
     const room = await ctx.db.get(entry.roomId);
     if (!room) {
       throw new Error("Arena not found.");
     }
 
-    const author = await ctx.db.get(entry.userId);
-    const authorName = author?.name ?? "A player";
+    const trimmedReason =
+      args.action === "dispute" ? (args.disputeReason ?? "").trim() : undefined;
+    if (args.action === "dispute" && (!trimmedReason || trimmedReason.length < 3)) {
+      throw new Error(
+        "Please provide a dispute reason of at least 3 characters."
+      );
+    }
 
-    if (args.action === "verify") {
+    const existingVote = await ctx.db
+      .query("entryReviews")
+      .withIndex("by_entry_and_user", (q) =>
+        q.eq("entryId", entry._id).eq("reviewerId", reviewer._id)
+      )
+      .unique();
+
+    if (existingVote) {
+      throw new Error("You have already reviewed this entry.");
+    }
+
+    await ctx.db.insert("entryReviews", {
+      entryId: entry._id,
+      roomId: entry.roomId,
+      reviewerId: reviewer._id,
+      decision: args.action,
+      disputeReason: trimmedReason,
+    });
+
+    const [roomMembers, allReviews, author] = await Promise.all([
+      ctx.db
+        .query("roomMembers")
+        .withIndex("by_room", (q) => q.eq("roomId", entry.roomId))
+        .collect(),
+      ctx.db
+        .query("entryReviews")
+        .withIndex("by_entry", (q) => q.eq("entryId", entry._id))
+        .collect(),
+      ctx.db.get(entry.userId),
+    ]);
+
+    const authorName = author?.name ?? "A player";
+    const peersRequired = Math.max(1, roomMembers.length - 1);
+
+    // Wait until every peer in the room has reviewed before finalizing & purging receipt
+    if (allReviews.length < peersRequired) {
+      await ctx.db.insert("activityLog", {
+        roomId: entry.roomId,
+        actorId: reviewer._id,
+        entryId: entry._id,
+        type: args.action === "verify" ? "verified" : "disputed",
+        message: `${reviewer.name} ${
+          args.action === "verify" ? "approved" : "called cap on"
+        } ${authorName}'s "${entry.title}" (${allReviews.length}/${peersRequired} peers reviewed)`,
+      });
+      return null;
+    }
+
+    // All peers have now reviewed — immediately delete the receipt file from server storage
+    const storageIdToDelete = entry.receiptStorageId;
+    if (storageIdToDelete) {
+      await ctx.storage.delete(storageIdToDelete);
+    }
+
+    const disputes = allReviews.filter((r) => r.decision === "dispute");
+
+    if (disputes.length === 0) {
       const previousLeader = await computeRoomLeader(ctx, entry.roomId);
 
       await ctx.db.patch(entry._id, {
@@ -246,6 +320,8 @@ export const reviewEntry = mutation({
         reviewedBy: reviewer._id,
         reviewedAt: Date.now(),
         disputeReason: undefined,
+        receiptStorageId: undefined,
+        receiptPurgedAt: Date.now(),
       });
 
       await ctx.db.insert("activityLog", {
@@ -301,19 +377,19 @@ export const reviewEntry = mutation({
       return null;
     }
 
-    // action === "dispute"
-    const trimmedReason = (args.disputeReason ?? "").trim();
-    if (trimmedReason.length < 3) {
-      throw new Error(
-        "Please provide a dispute reason of at least 3 characters."
-      );
-    }
+    // At least one peer called cap -> mark disputed & notify author
+    const combinedReason = disputes
+      .map((d) => d.disputeReason)
+      .filter((r): r is string => Boolean(r))
+      .join(" | ");
 
     await ctx.db.patch(entry._id, {
       status: "disputed",
       reviewedBy: reviewer._id,
       reviewedAt: Date.now(),
-      disputeReason: trimmedReason,
+      disputeReason: combinedReason || trimmedReason || "Disputed by peers",
+      receiptStorageId: undefined,
+      receiptPurgedAt: Date.now(),
     });
 
     await ctx.db.insert("activityLog", {
@@ -321,7 +397,9 @@ export const reviewEntry = mutation({
       actorId: reviewer._id,
       entryId: entry._id,
       type: "disputed",
-      message: `${reviewer.name} called cap on ${authorName}'s "${entry.title}": ${trimmedReason}`,
+      message: `${reviewer.name} called cap on ${authorName}'s "${entry.title}": ${
+        combinedReason || trimmedReason || "Disputed"
+      }`,
     });
 
     if (author?.email) {
@@ -334,7 +412,7 @@ export const reviewEntry = mutation({
           entry.normalizedAmountMinor,
           room.baseCurrency
         ),
-        disputeReason: trimmedReason,
+        disputeReason: combinedReason || trimmedReason || "Disputed by peers",
         roomName: room.name,
         roomId: room._id,
       });
@@ -366,7 +444,16 @@ export const deleteEntry = mutation({
       throw new Error("Verified entries cannot be deleted.");
     }
 
-    await ctx.storage.delete(entry.receiptStorageId);
+    if (entry.receiptStorageId) {
+      await ctx.storage.delete(entry.receiptStorageId);
+    }
+
+    const reviews = await ctx.db
+      .query("entryReviews")
+      .withIndex("by_entry", (q) => q.eq("entryId", entry._id))
+      .collect();
+    await Promise.all(reviews.map((r) => ctx.db.delete(r._id)));
+
     await ctx.db.delete(entry._id);
 
     return null;
@@ -405,7 +492,7 @@ export const getAuthorizedReceiptStorageId = internalQuery({
       return null;
     }
 
-    return entry.receiptStorageId;
+    return entry.receiptStorageId ?? null;
   },
 });
 

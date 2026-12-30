@@ -31,13 +31,14 @@ import {
   type CurrencyCode,
   type EntryCategory,
 } from "@/lib/currency";
+import { encryptReceiptFile } from "@/lib/crypto";
 
 const ALLOWED_IMAGE_TYPES = new Set([
   "image/png",
   "image/jpeg",
   "image/webp",
 ]);
-const MAX_FILE_BYTES = 5 * 1024 * 1024; // 5MB
+const MAX_FILE_BYTES = 2 * 1024 * 1024; // 2MB
 
 interface LogEarningsModalProps {
   open: boolean;
@@ -45,6 +46,7 @@ interface LogEarningsModalProps {
   roomId: Id<"rooms">;
   baseCurrency: CurrencyCode;
   usdToNgnRate: number;
+  receiptKey?: string;
 }
 
 function getTodayIso(): string {
@@ -61,10 +63,12 @@ export function LogEarningsModal({
   roomId,
   baseCurrency,
   usdToNgnRate,
+  receiptKey,
 }: LogEarningsModalProps) {
   const generateReceiptUploadUrl = useMutation(
     api.entries.generateReceiptUploadUrl
   );
+  const ensureRoomReceiptKey = useMutation(api.rooms.ensureRoomReceiptKey);
   const createEntry = useMutation(api.entries.createEntry);
   const { currencyCode: detectedCurrency } = useDetectedCurrency();
 
@@ -129,7 +133,7 @@ export function LogEarningsModal({
       return;
     }
     if (candidate.size > MAX_FILE_BYTES) {
-      setError("Receipt image must be 5MB or smaller.");
+      setError("Receipt image must be 2MB or smaller.");
       return;
     }
     setError(null);
@@ -182,15 +186,19 @@ export function LogEarningsModal({
 
     setSubmitting(true);
     try {
+      const activeKey =
+        receiptKey || (await ensureRoomReceiptKey({ roomId }));
+      const encryptedBlob = await encryptReceiptFile(file, activeKey);
+
       const uploadUrl = await generateReceiptUploadUrl({ roomId });
       const uploadResponse = await fetch(uploadUrl, {
         method: "POST",
-        headers: { "Content-Type": file.type },
-        body: file,
+        headers: { "Content-Type": "application/octet-stream" },
+        body: encryptedBlob,
       });
 
       if (!uploadResponse.ok) {
-        throw new Error("Failed to upload receipt image. Please try again.");
+        throw new Error("Failed to upload encrypted receipt. Please try again.");
       }
 
       const { storageId } = (await uploadResponse.json()) as {
@@ -209,6 +217,7 @@ export function LogEarningsModal({
             : parsedRate,
         earnedAt,
         receiptStorageId: storageId,
+        receiptEncrypted: true,
       });
 
       resetForm();
@@ -399,7 +408,8 @@ export function LogEarningsModal({
 
               <div className="space-y-1.5">
                 <span className="block text-xs font-medium text-muted-foreground">
-                  Receipt or credit alert (PNG, JPEG, WebP · max 5MB)
+                  Receipt or credit alert (PNG, JPEG, WebP · max 2MB · encrypted
+                  before upload)
                 </span>
 
                 <input
@@ -465,7 +475,8 @@ export function LogEarningsModal({
                       Tap to upload or drop screenshot here
                     </p>
                     <p className="mt-1 text-[11px] text-muted-foreground">
-                      Private to room members only
+                      Encrypted in-browser &amp; auto-deleted once all peers
+                      review
                     </p>
                   </div>
                 )}

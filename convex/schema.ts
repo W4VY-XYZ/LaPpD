@@ -29,6 +29,7 @@ export default defineSchema({
     createdBy: v.id("users"),
     maxMembers: v.optional(v.number()),
     isOpen: v.optional(v.boolean()),
+    receiptKey: v.optional(v.string()),
   }).index("by_invite_code", ["inviteCode"]),
 
   roomMembers: defineTable({
@@ -51,7 +52,9 @@ export default defineSchema({
     normalizedAmountMinor: v.number(),
     fxRateUsed: v.number(),
     earnedAt: v.number(),
-    receiptStorageId: v.id("_storage"),
+    receiptStorageId: v.optional(v.id("_storage")),
+    receiptEncrypted: v.optional(v.boolean()),
+    receiptPurgedAt: v.optional(v.number()),
     status: entryStatusValidator,
     reviewedBy: v.optional(v.id("users")),
     reviewedAt: v.optional(v.number()),
@@ -88,4 +91,14 @@ export default defineSchema({
   })
     .index("by_invitee_and_status", ["inviteeId", "status"])
     .index("by_room_and_invitee", ["roomId", "inviteeId"]),
+
+  entryReviews: defineTable({
+    entryId: v.id("entries"),
+    roomId: v.id("rooms"),
+    reviewerId: v.id("users"),
+    decision: v.union(v.literal("verify"), v.literal("dispute")),
+    disputeReason: v.optional(v.string()),
+  })
+    .index("by_entry", ["entryId"])
+    .index("by_entry_and_user", ["entryId", "reviewerId"]),
 });

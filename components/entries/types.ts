@@ -21,4 +21,13 @@ export interface EnrichedEntry {
   authorName: string;
   authorAvatarUrl?: string;
   reviewerName?: string;
+  receiptPurged?: boolean;
+  receiptEncrypted?: boolean;
+  receiptPurgedAt?: number;
+  reviewProgress?: {
+    approvedCount: number;
+    disputedCount: number;
+    totalPeersRequired: number;
+    myDecision?: "verify" | "dispute";
+  };
 }

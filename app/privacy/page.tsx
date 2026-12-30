@@ -107,12 +107,15 @@ export default function PrivacyPolicyPage() {
 
           <div className="border-t border-border/80 pt-4">
             <h3 className="text-sm font-medium text-foreground">
-              d. Uploaded Receipt Images
+              d. Ephemeral Encrypted Receipt Images
             </h3>
             <p className="mt-1">
-              PNG, JPEG, or WebP screenshots (up to 5 MB each) of bank credit
+              PNG, JPEG, or WebP screenshots (up to 2 MB each) of bank credit
               alerts, payment confirmations, or invoices that you choose to
-              upload as proof for an entry.
+              upload as proof for an entry. Every receipt is encrypted in your
+              browser with AES-256-GCM before upload and is permanently deleted
+              from our servers the moment all peers in your Arena complete
+              review.
             </p>
           </div>
 
@@ -228,36 +231,51 @@ export default function PrivacyPolicyPage() {
         <ul className="list-disc pl-5 space-y-2">
           <li>
             <strong className="text-foreground">
-              No Public Receipt URLs:
+              Client-Side AES-256-GCM Encryption:
             </strong>{" "}
-            LaPpD never returns raw public storage links to clients. Uploaded
-            files are stored inside private Convex file storage (
-            <code className="font-mono text-xs text-foreground">_storage</code>
-            ).
+            Before leaving your browser, every receipt image (capped at 2 MB
+            both client-side and server-side) is encrypted using the Web Crypto
+            API with AES-256-GCM and a fresh random 12-byte initialization
+            vector (IV) scoped to your Arena. Our file storage layer (
+            <code className="font-mono text-xs text-foreground">_storage</code>)
+            stores only opaque binary ciphertext—never raw PNG, JPEG, or WebP
+            files.
           </li>
           <li>
             <strong className="text-foreground">
-              Authenticated Streaming Only:
+              No Public Receipt URLs &amp; Authenticated Streaming:
             </strong>{" "}
-            Every receipt request passes through an authenticated server
-            endpoint that validates your Clerk JWT Bearer token and confirms you
-            are an active member of the entry&apos;s Arena. Non-members receive
-            HTTP <code className="font-mono text-xs text-foreground">403 Forbidden</code>,
-            and unauthenticated requests receive HTTP{" "}
-            <code className="font-mono text-xs text-foreground">401 Unauthorized</code>.
+            LaPpD never returns raw public storage links. Every receipt request
+            passes through an authenticated server endpoint that validates your
+            Clerk JWT Bearer token and confirms active membership in the
+            entry&apos;s Arena (non-members receive{" "}
+            <code className="font-mono text-xs text-foreground">403 Forbidden</code>,
+            unauthenticated requests receive{" "}
+            <code className="font-mono text-xs text-foreground">401 Unauthorized</code>
+            ). Decryption happens strictly in-memory inside the reviewing
+            member&apos;s browser, and temporary blob URLs are revoked
+            immediately when the modal closes.
           </li>
           <li>
-            <strong className="text-foreground">No Shared Caching:</strong>{" "}
+            <strong className="text-foreground">
+              Immediate Permanent Deletion After Review:
+            </strong>{" "}
+            LaPpD does <strong className="text-foreground">not</strong> retain
+            receipt images forever. The instant all peers in your Arena finish
+            reviewing an entry (approving or disputing it), the encrypted
+            receipt blob is permanently and irreversibly deleted from our
+            servers. Only the finalized ledger record (amount, title, category,
+            date, and status) remains on the scoreboard.
+          </li>
+          <li>
+            <strong className="text-foreground">
+              No Shared Caching &amp; TLS in Transit:
+            </strong>{" "}
             Receipt responses include{" "}
             <code className="font-mono text-xs text-foreground">
               Cache-Control: private, no-store
             </code>{" "}
-            and are rendered in-memory via temporary browser blob URLs that are
-            revoked immediately when you close the receipt modal.
-          </li>
-          <li>
-            <strong className="text-foreground">Encryption in Transit:</strong>{" "}
-            All traffic between your browser, Cloudflare Workers, Clerk, and
+            and all traffic between your browser, Cloudflare Workers, Clerk, and
             Convex is encrypted via HTTPS/TLS.
           </li>
         </ul>
@@ -376,13 +394,23 @@ export default function PrivacyPolicyPage() {
         <ul className="list-disc pl-5 space-y-2">
           <li>
             <strong className="text-foreground">
+              Automatic Receipt Purge on Review:
+            </strong>{" "}
+            Encrypted receipt images are strictly ephemeral—they are
+            automatically and permanently deleted from server storage the moment
+            all peers in the Arena finish approving or disputing the entry.
+          </li>
+          <li>
+            <strong className="text-foreground">
               Pending &amp; Disputed Entries:
             </strong>{" "}
-            You may delete your own <code className="font-mono text-xs text-foreground">pending</code>{" "}
-            or <code className="font-mono text-xs text-foreground">disputed</code>{" "}
-            entries directly inside your Arena at any time. Deleting an entry
-            permanently deletes both the database record and the associated
-            receipt image file from private storage.
+            You may also delete your own{" "}
+            <code className="font-mono text-xs text-foreground">pending</code>{" "}
+            or{" "}
+            <code className="font-mono text-xs text-foreground">disputed</code>{" "}
+            entries at any time before review completes, which immediately
+            deletes the database record and any remaining encrypted receipt file
+            from private storage.
           </li>
           <li>
             <strong className="text-foreground">Verified Entries:</strong> To

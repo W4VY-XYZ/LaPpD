@@ -334,12 +334,14 @@ function ArenaContent({ roomId }: { roomId: Id<"rooms"> }) {
         roomId={room._id}
         baseCurrency={room.baseCurrency}
         usdToNgnRate={room.usdToNgnRate}
+        receiptKey={room.receiptKey}
       />
 
       <ReceiptPreviewModal
         entry={selectedEntry}
         baseCurrency={room.baseCurrency}
         currentUserId={currentUserId}
+        receiptKey={room.receiptKey}
         onClose={() => setSelectedEntry(null)}
       />
     </div>

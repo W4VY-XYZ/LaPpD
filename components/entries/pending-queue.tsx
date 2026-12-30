@@ -113,6 +113,11 @@ export function PendingQueue({
         {entries.map((entry) => {
           const isAuthor = entry.userId === currentUserId;
           const isBusy = busyId === entry._id;
+          const progress = entry.reviewProgress;
+          const totalReviewed =
+            (progress?.approvedCount ?? 0) + (progress?.disputedCount ?? 0);
+          const totalRequired = progress?.totalPeersRequired ?? 1;
+          const myDecision = progress?.myDecision;
 
           return (
             <motion.div
@@ -130,6 +135,11 @@ export function PendingQueue({
                   <span className="rounded-md border border-border bg-background px-2 py-0.5 text-[10px] capitalize text-muted-foreground">
                     {entry.category}
                   </span>
+                  {totalRequired > 1 && (
+                    <span className="rounded-md bg-[#6366F1]/12 px-2 py-0.5 font-mono tabular-nums text-[10px] font-medium text-[#6366F1]">
+                      {totalReviewed}/{totalRequired} peers reviewed
+                    </span>
+                  )}
                 </div>
                 <p className="text-xs text-muted-foreground">
                   {entry.authorName} ·{" "}
@@ -181,6 +191,18 @@ export function PendingQueue({
                       )}
                     </button>
                   </>
+                ) : myDecision ? (
+                  <span
+                    className={`inline-flex h-8 items-center rounded-lg px-2.5 text-[11px] font-medium ${
+                      myDecision === "verify"
+                        ? "border border-[#10B981]/30 bg-[#10B981]/10 text-[#10B981]"
+                        : "border border-[#F43F5E]/30 bg-[#F43F5E]/10 text-[#F43F5E]"
+                    }`}
+                  >
+                    {myDecision === "verify"
+                      ? "You approved · waiting on peers"
+                      : "You called cap · waiting on peers"}
+                  </span>
                 ) : (
                   <>
                     <button

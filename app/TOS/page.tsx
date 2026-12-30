@@ -134,19 +134,17 @@ export default function TermsOfServicePage() {
           </div>
           <div className="border-t border-border/80 pt-4">
             <h3 className="text-sm font-medium text-foreground">
-              c. Peer-Only Verification (&ldquo;Verify&rdquo; vs. &ldquo;Call Cap&rdquo;)
+              c. Peer-Only Verification &amp; Ephemeral Receipts
             </h3>
             <p className="mt-1">
               All newly logged entries start as{" "}
               <code className="font-mono text-xs text-foreground">pending</code>{" "}
-              and do not count toward official totals until reviewed by a
-              different member of the same Arena. Players are strictly
-              prohibited from verifying or disputing their own entries. A peer
-              may mark an entry as{" "}
-              <code className="font-mono text-xs text-foreground">verified</code>{" "}
-              or{" "}
-              <code className="font-mono text-xs text-foreground">disputed</code>{" "}
-              with a written reason.
+              and do not count toward official totals until reviewed by peers in
+              the same Arena. Players are strictly prohibited from verifying or
+              disputing their own entries. Receipt uploads are capped at 2 MB,
+              encrypted in-browser prior to upload, and permanently deleted from
+              our servers the moment all peers complete review (whether verified
+              or disputed).
             </p>
           </div>
           <div className="border-t border-border/80 pt-4">

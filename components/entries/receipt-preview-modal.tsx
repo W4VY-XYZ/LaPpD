@@ -8,7 +8,9 @@ import {
   AlertTriangle,
   CheckCircle2,
   Loader2,
+  Lock,
   ShieldAlert,
+  ShieldCheck,
   Trash2,
   X,
   ZoomIn,
@@ -21,6 +23,7 @@ import {
   getConvexSiteUrl,
   type CurrencyCode,
 } from "@/lib/currency";
+import { decryptReceiptBlob } from "@/lib/crypto";
 import { DisputeModal } from "@/components/entries/dispute-modal";
 import type { EnrichedEntry } from "@/components/entries/types";
 
@@ -28,6 +31,7 @@ interface ReceiptPreviewModalProps {
   entry: EnrichedEntry | null;
   baseCurrency: CurrencyCode;
   currentUserId: Id<"users">;
+  receiptKey?: string;
   onClose: () => void;
 }
 
@@ -35,6 +39,7 @@ export function ReceiptPreviewModal({
   entry,
   baseCurrency,
   currentUserId,
+  receiptKey,
   onClose,
 }: ReceiptPreviewModalProps) {
   const { getToken } = useAuth();
@@ -50,11 +55,12 @@ export function ReceiptPreviewModal({
   const [disputeOpen, setDisputeOpen] = useState(false);
 
   useEffect(() => {
-    if (!entry) {
+    if (!entry || entry.receiptPurged) {
       setBlobUrl(null);
       setImageError(null);
       setZoomed(false);
       setActionError(null);
+      setLoadingImage(false);
       return;
     }
 
@@ -92,10 +98,14 @@ export function ReceiptPreviewModal({
           throw new Error(`Could not load receipt (${response.status}).`);
         }
 
-        const blob = await response.blob();
+        const encryptedBlob = await response.blob();
+        const decryptedBlob = await decryptReceiptBlob(
+          encryptedBlob,
+          receiptKey
+        );
         if (revoked) return;
 
-        objectUrl = URL.createObjectURL(blob);
+        objectUrl = URL.createObjectURL(decryptedBlob);
         setBlobUrl(objectUrl);
       } catch (err) {
         if (!revoked) {
@@ -118,11 +128,12 @@ export function ReceiptPreviewModal({
         URL.revokeObjectURL(objectUrl);
       }
     };
-  }, [entry, getToken]);
+  }, [entry, getToken, receiptKey]);
 
   const isAuthor = entry ? entry.userId === currentUserId : false;
+  const myDecision = entry?.reviewProgress?.myDecision;
   const canPeerReview = Boolean(
-    entry && !isAuthor && entry.status === "pending"
+    entry && !isAuthor && entry.status === "pending" && !myDecision
   );
   const canDelete = Boolean(
     entry &&
@@ -307,10 +318,29 @@ export function ReceiptPreviewModal({
 
               {/* Private Receipt Viewport */}
               <div className="flex-1 overflow-auto bg-background p-4 sm:p-6 flex items-center justify-center min-h-[260px]">
-                {loadingImage ? (
+                {entry.receiptPurged ? (
+                  <div className="flex flex-col items-center gap-3 text-center max-w-sm py-8">
+                    <span className="flex h-11 w-11 items-center justify-center rounded-2xl border border-[#10B981]/30 bg-[#10B981]/10 text-[#10B981]">
+                      <ShieldCheck className="h-5 w-5" />
+                    </span>
+                    <div className="space-y-1">
+                      <p className="text-sm font-medium text-foreground">
+                        Receipt permanently deleted
+                      </p>
+                      <p className="text-xs leading-relaxed text-muted-foreground">
+                        To protect your privacy and keep server storage minimal,
+                        this encrypted receipt image was permanently wiped the
+                        moment peer review completed.
+                      </p>
+                    </div>
+                  </div>
+                ) : loadingImage ? (
                   <div className="flex flex-col items-center gap-2.5 text-muted-foreground">
                     <Loader2 className="h-5 w-5 animate-spin text-[#6366F1]" />
-                    <p className="text-xs">Decrypting private receipt...</p>
+                    <p className="text-xs inline-flex items-center gap-1.5">
+                      <Lock className="h-3 w-3 text-[#6366F1]" />
+                      <span>Decrypting private receipt...</span>
+                    </p>
                   </div>
                 ) : imageError ? (
                   <div className="flex flex-col items-center gap-2 text-center max-w-xs">

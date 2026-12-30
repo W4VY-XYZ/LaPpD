@@ -9,6 +9,7 @@ import { api } from "@/convex/_generated/api";
 import { CurrencyPicker } from "@/components/ui/currency-picker";
 import { useDetectedCurrency } from "@/hooks/use-detected-currency";
 import { getCurrencyInfo, type CurrencyCode } from "@/lib/currency";
+import { generateRoomKeyBase64 } from "@/lib/crypto";
 
 interface CreateRoomModalProps {
   open: boolean;
@@ -84,6 +85,7 @@ export function CreateRoomModal({ open, onClose }: CreateRoomModalProps) {
         endsAt,
         maxMembers: Number.isInteger(parsedMax) ? parsedMax : 5,
         isOpen,
+        receiptKey: generateRoomKeyBase64(),
       });
       onClose();
       router.push(`/room/${roomId}`);

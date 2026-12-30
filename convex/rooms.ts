@@ -16,6 +16,16 @@ function generateInviteCode(length = 8): string {
   return result;
 }
 
+function generateServerRoomKey(): string {
+  const bytes = new Uint8Array(32);
+  crypto.getRandomValues(bytes);
+  let binary = "";
+  for (let i = 0; i < bytes.length; i++) {
+    binary += String.fromCharCode(bytes[i]);
+  }
+  return btoa(binary);
+}
+
 export const createRoom = mutation({
   args: {
     name: v.string(),
@@ -25,6 +35,7 @@ export const createRoom = mutation({
     endsAt: v.number(),
     maxMembers: v.optional(v.number()),
     isOpen: v.optional(v.boolean()),
+    receiptKey: v.optional(v.string()),
   },
   returns: v.id("rooms"),
   handler: async (ctx, args) => {
@@ -77,6 +88,7 @@ export const createRoom = mutation({
       createdBy: user._id,
       maxMembers,
       isOpen: args.isOpen ?? false,
+      receiptKey: args.receiptKey ?? generateServerRoomKey(),
     });
 
     await ctx.db.insert("roomMembers", {
@@ -461,12 +473,35 @@ export const getRoomDashboard = query({
       };
     });
 
+    const totalPeersRequired = Math.max(1, rawMembers.length - 1);
+
+    // Load peer reviews for pending entries in this room
+    const pendingEntryIds = rawEntriesDesc
+      .filter((e) => e.status === "pending")
+      .map((e) => e._id);
+    const reviewLists = await Promise.all(
+      pendingEntryIds.map((entryId) =>
+        ctx.db
+          .query("entryReviews")
+          .withIndex("by_entry", (q) => q.eq("entryId", entryId))
+          .collect()
+      )
+    );
+    const reviewsByEntry = new Map(
+      pendingEntryIds.map((id, idx) => [id, reviewLists[idx]])
+    );
+
     // Enrich entries
     const entries = rawEntriesDesc.map((entry) => {
       const author = userMap.get(entry.userId);
       const reviewer = entry.reviewedBy
         ? userMap.get(entry.reviewedBy)
         : undefined;
+      const reviews = reviewsByEntry.get(entry._id) ?? [];
+      const approvedCount = reviews.filter((r) => r.decision === "verify").length;
+      const disputedCount = reviews.filter((r) => r.decision === "dispute").length;
+      const myReview = reviews.find((r) => r.reviewerId === user._id);
+
       return {
         _id: entry._id,
         _creationTime: entry._creationTime,
@@ -485,6 +520,15 @@ export const getRoomDashboard = query({
         authorName: author?.name ?? "Unknown",
         authorAvatarUrl: author?.avatarUrl,
         reviewerName: reviewer?.name,
+        receiptPurged: !entry.receiptStorageId,
+        receiptEncrypted: Boolean(entry.receiptEncrypted),
+        receiptPurgedAt: entry.receiptPurgedAt,
+        reviewProgress: {
+          approvedCount,
+          disputedCount,
+          totalPeersRequired,
+          myDecision: myReview?.decision,
+        },
       };
     });
 
@@ -543,6 +587,7 @@ export const getRoomDashboard = query({
         endsAt: room.endsAt,
         maxMembers: room.maxMembers ?? DEFAULT_MAX_MEMBERS,
         isOpen: room.isOpen ?? false,
+        receiptKey: room.receiptKey,
       },
       members,
       pendingQueue,
@@ -873,5 +918,29 @@ export const respondToInvite = mutation({
 
     await ctx.db.patch(invite._id, { status: "accepted" });
     return room._id;
+  },
+});
+
+export const ensureRoomReceiptKey = mutation({
+  args: {
+    roomId: v.id("rooms"),
+  },
+  returns: v.string(),
+  handler: async (ctx, args) => {
+    const user = await getAuthenticatedUser(ctx);
+    await assertRoomMember(ctx, args.roomId, user._id);
+
+    const room = await ctx.db.get(args.roomId);
+    if (!room) {
+      throw new Error("Arena not found.");
+    }
+
+    if (room.receiptKey) {
+      return room.receiptKey;
+    }
+
+    const key = generateServerRoomKey();
+    await ctx.db.patch(room._id, { receiptKey: key });
+    return key;
   },
 });
